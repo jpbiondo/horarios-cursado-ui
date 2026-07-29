@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { useProfiles } from "./useProfiles";
+import { STORAGE_KEY } from "@/lib/profilesStorage";
+import type { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
+
+vi.mock("sonner", () => ({ toast: { warning: vi.fn(), info: vi.fn() } }));
+
+const SEMESTRE_1 = 1;
+const SEMESTRE_2 = 3;
+
+const materia = (nombre: string): MateriaByComisionDTO => ({
+  materiaNombre: nombre,
+  comisionNombre: "1K1",
+  horarios: [{ dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" }],
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+describe("useProfiles: aislamiento por semestre", () => {
+  it("arranca con un perfil vacío en el semestre por defecto", () => {
+    const { result } = renderHook(() => useProfiles());
+
+    expect(result.current.activeSemestreId).toBe(SEMESTRE_1);
+    expect(result.current.profiles).toHaveLength(1);
+    expect(result.current.materiasSeleccionadas).toEqual([]);
+  });
+
+  it("no arrastra materias de un semestre al otro", () => {
+    const { result } = renderHook(() => useProfiles());
+
+    act(() => result.current.pushToMateriasSeleccionadas(materia("Análisis")));
+    expect(result.current.materiasSeleccionadas).toHaveLength(1);
+
+    act(() => result.current.setActiveSemestreId(SEMESTRE_2));
+
+    expect(result.current.activeSemestreId).toBe(SEMESTRE_2);
+    expect(result.current.materiasSeleccionadas).toEqual([]);
+  });
+
+  it("conserva el horario al volver al semestre anterior", () => {
+    const { result } = renderHook(() => useProfiles());
+
+    act(() => result.current.pushToMateriasSeleccionadas(materia("Análisis")));
+    act(() => result.current.setActiveSemestreId(SEMESTRE_2));
+    act(() => result.current.pushToMateriasSeleccionadas(materia("Física")));
+    act(() => result.current.setActiveSemestreId(SEMESTRE_1));
+
+    expect(result.current.materiasSeleccionadas).toHaveLength(1);
+    expect(result.current.materiasSeleccionadas[0].materiaNombre).toBe(
+      "Análisis",
+    );
+
+    act(() => result.current.setActiveSemestreId(SEMESTRE_2));
+    expect(result.current.materiasSeleccionadas[0].materiaNombre).toBe(
+      "Física",
+    );
+  });
+
+  it("crea un perfil vacío la primera vez que se visita un semestre", () => {
+    const { result } = renderHook(() => useProfiles());
+
+    act(() => result.current.setActiveSemestreId(SEMESTRE_2));
+
+    expect(result.current.profiles).toHaveLength(1);
+    expect(result.current.profiles[0].name).toBe("Predeterminado");
+    expect(result.current.activeProfile).not.toBeNull();
+  });
+
+  it("mantiene listas de perfiles independientes por semestre", () => {
+    const { result } = renderHook(() => useProfiles());
+
+    act(() => result.current.createProfile());
+    act(() => result.current.createProfile());
+    expect(result.current.profiles).toHaveLength(3);
+
+    act(() => result.current.setActiveSemestreId(SEMESTRE_2));
+    expect(result.current.profiles).toHaveLength(1);
+
+    act(() => result.current.setActiveSemestreId(SEMESTRE_1));
+    expect(result.current.profiles).toHaveLength(3);
+  });
+
+  it("renombrar en un semestre no afecta al otro", () => {
+    const { result } = renderHook(() => useProfiles());
+    const idEn1C = result.current.profiles[0].id;
+
+    act(() => result.current.renameProfile(idEn1C, "Plan A"));
+    act(() => result.current.setActiveSemestreId(SEMESTRE_2));
+
+    expect(result.current.profiles[0].name).toBe("Predeterminado");
+
+    act(() => result.current.setActiveSemestreId(SEMESTRE_1));
+    expect(result.current.profiles[0].name).toBe("Plan A");
+  });
+});
+
+describe("useProfiles: persistencia", () => {
+  it("sobrevive a un remount leyendo del localStorage", () => {
+    const first = renderHook(() => useProfiles());
+    act(() => first.result.current.pushToMateriasSeleccionadas(materia("Alg")));
+    act(() => first.result.current.setActiveSemestreId(SEMESTRE_2));
+    act(() => first.result.current.pushToMateriasSeleccionadas(materia("Quím")));
+    first.unmount();
+
+    const second = renderHook(() => useProfiles());
+
+    expect(second.result.current.activeSemestreId).toBe(SEMESTRE_2);
+    expect(second.result.current.materiasSeleccionadas[0].materiaNombre).toBe(
+      "Quím",
+    );
+
+    act(() => second.result.current.setActiveSemestreId(SEMESTRE_1));
+    expect(second.result.current.materiasSeleccionadas[0].materiaNombre).toBe(
+      "Alg",
+    );
+  });
+
+  it("migra un horario guardado en v1 y lo deja intacto", () => {
+    const perfilV1 = {
+      id: "viejo",
+      name: "Mi horario",
+      materias: [materia("Análisis")],
+      createdAt: 0,
+    };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ profiles: [perfilV1], activeProfileId: "viejo" }),
+    );
+
+    const { result } = renderHook(() => useProfiles());
+
+    expect(result.current.activeSemestreId).toBe(SEMESTRE_1);
+    expect(result.current.activeProfile?.name).toBe("Mi horario");
+    expect(result.current.materiasSeleccionadas).toHaveLength(1);
+  });
+
+  it("elimina el último perfil dejando uno vacío en su lugar", () => {
+    const { result } = renderHook(() => useProfiles());
+    const id = result.current.profiles[0].id;
+
+    act(() => result.current.pushToMateriasSeleccionadas(materia("Análisis")));
+    act(() => result.current.deleteProfile(id));
+
+    expect(result.current.profiles).toHaveLength(1);
+    expect(result.current.materiasSeleccionadas).toEqual([]);
+  });
+
+  it("duplicar copia las materias dentro del mismo semestre", () => {
+    const { result } = renderHook(() => useProfiles());
+    const id = result.current.profiles[0].id;
+
+    act(() => result.current.pushToMateriasSeleccionadas(materia("Análisis")));
+    act(() => result.current.duplicateProfile(id));
+
+    expect(result.current.profiles).toHaveLength(2);
+    expect(result.current.activeProfile?.name).toBe("Predeterminado (copia)");
+    expect(result.current.materiasSeleccionadas).toHaveLength(1);
+  });
+});

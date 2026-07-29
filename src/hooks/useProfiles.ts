@@ -1,81 +1,36 @@
-import { SEMESTER_END } from "@/constants";
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
 import { Profile } from "@/types/Profile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+  createEmptySemestre,
+  createProfile as buildProfile,
+  getSemestreProfiles,
+  parseProfilesStorage,
+  ProfilesStorage,
+  SemestreProfiles,
+  STORAGE_KEY,
+} from "@/lib/profilesStorage";
 
-const STORAGE_KEY = "horarios-profiles";
-
-function loadProfiles(): {
-  profiles: Profile[];
-  activeProfileId: string | null;
-  hadRecoveryError?: boolean;
-  hadSemesterExpired?: boolean;
-} {
+function loadStorage() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const now = Date.now();
-    const semesterEndMs = SEMESTER_END.getTime();
-
-    if (stored) {
-      const parsed = JSON.parse(stored) as {
-        profiles: Profile[];
-        activeProfileId: string | null;
-      };
-      if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-        if (now > semesterEndMs) {
-          localStorage.removeItem(STORAGE_KEY);
-          return createDefaultState({ hadSemesterExpired: true });
-        }
-        return {
-          profiles: parsed.profiles,
-          activeProfileId: parsed.activeProfileId ?? parsed.profiles[0].id,
-        };
-      }
-    }
-
-    return createDefaultState();
+    return parseProfilesStorage(localStorage.getItem(STORAGE_KEY));
   } catch {
     localStorage.removeItem(STORAGE_KEY);
-    return createDefaultState({ hadRecoveryError: true });
+    return parseProfilesStorage(null);
   }
 }
 
-function createDefaultState(flags?: {
-  hadRecoveryError?: boolean;
-  hadSemesterExpired?: boolean;
-}): {
-  profiles: Profile[];
-  activeProfileId: string | null;
-  hadRecoveryError?: boolean;
-  hadSemesterExpired?: boolean;
-} {
-  const defaultProfile: Profile = {
-    id: crypto.randomUUID(),
-    name: "Predeterminado",
-    materias: [],
-    createdAt: Date.now(),
-  };
-  return {
-    profiles: [defaultProfile],
-    activeProfileId: defaultProfile.id,
-    ...flags,
-  };
-}
-
-function saveProfiles(
-  profiles: Profile[],
-  activeProfileId: string | null,
-): void {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ profiles, activeProfileId }),
-  );
+function saveStorage(storage: ProfilesStorage): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(storage));
 }
 
 export function useProfiles() {
-  const [state, setState] = useState(loadProfiles);
+  const [state, setState] = useState(loadStorage);
   const hasShownRecoveryToast = useRef(false);
+
+  const storage = state.storage;
+  const activeSemestreId = storage.activeSemestreId;
 
   useEffect(() => {
     if (state.hadRecoveryError && !hasShownRecoveryToast.current) {
@@ -86,50 +41,76 @@ export function useProfiles() {
     }
   }, [state.hadRecoveryError]);
 
-  useEffect(() => {
-    if (state.hadSemesterExpired && !hasShownRecoveryToast.current) {
-      hasShownRecoveryToast.current = true;
-      toast.info(
-        "El semestre ha terminado. Se ha reiniciado tu horario para el nuevo ciclo.",
-      );
-    }
-  }, [state.hadSemesterExpired]);
+  const persist = useCallback((next: ProfilesStorage) => {
+    saveStorage(next);
+    setState((prev) => ({ ...prev, storage: next }));
+  }, []);
 
-  const persist = useCallback(
-    (profiles: Profile[], activeProfileId: string | null) => {
-      saveProfiles(profiles, activeProfileId);
-      setState((prev) => ({ ...prev, profiles, activeProfileId }));
+  /** Reemplaza el bucket del semestre activo dejando los demás intactos. */
+  const persistActiveSemestre = useCallback(
+    (bucket: SemestreProfiles) => {
+      persist({
+        ...storage,
+        semestres: { ...storage.semestres, [activeSemestreId]: bucket },
+      });
     },
-    [],
+    [persist, storage, activeSemestreId],
   );
+
+  // Un semestre visitado por primera vez arranca con un perfil vacío.
+  useEffect(() => {
+    if (storage.semestres[activeSemestreId]) return;
+    persist({
+      ...storage,
+      semestres: {
+        ...storage.semestres,
+        [activeSemestreId]: createEmptySemestre(),
+      },
+    });
+  }, [storage, activeSemestreId, persist]);
+
+  const activeSemestre = useMemo(
+    () => getSemestreProfiles(storage, activeSemestreId),
+    [storage, activeSemestreId],
+  );
+
+  const profiles = activeSemestre.profiles;
 
   const activeProfile = useMemo(
     () =>
-      state.profiles.find((p) => p.id === state.activeProfileId) ??
-      state.profiles[0] ??
+      profiles.find((p) => p.id === activeSemestre.activeProfileId) ??
+      profiles[0] ??
       null,
-    [state.profiles, state.activeProfileId],
+    [profiles, activeSemestre.activeProfileId],
   );
 
   const materiasSeleccionadas = activeProfile?.materias ?? [];
+
+  const setActiveSemestreId = useCallback(
+    (semestreId: number) => {
+      if (semestreId === storage.activeSemestreId) return;
+      persist({ ...storage, activeSemestreId: semestreId });
+    },
+    [persist, storage],
+  );
 
   const updateActiveProfileMaterias = useCallback(
     (updater: (prev: MateriaByComisionDTO[]) => MateriaByComisionDTO[]) => {
       if (!activeProfile) return;
       const next = updater(activeProfile.materias);
-      const profiles = state.profiles.map((p) =>
-        p.id === activeProfile.id ? { ...p, materias: next } : p,
-      );
-      persist(profiles, state.activeProfileId);
+      persistActiveSemestre({
+        ...activeSemestre,
+        profiles: profiles.map((p) =>
+          p.id === activeProfile.id ? { ...p, materias: next } : p,
+        ),
+      });
     },
-    [activeProfile, state.profiles, state.activeProfileId, persist],
+    [activeProfile, activeSemestre, profiles, persistActiveSemestre],
   );
 
   const pushToMateriasSeleccionadas = useCallback(
     (nuevaMateria: MateriaByComisionDTO) => {
-      updateActiveProfileMaterias((prev) =>
-        prev.length > 0 ? [...prev, nuevaMateria] : [nuevaMateria],
-      );
+      updateActiveProfileMaterias((prev) => [...prev, nuevaMateria]);
     },
     [updateActiveProfileMaterias],
   );
@@ -160,76 +141,76 @@ export function useProfiles() {
 
   const setActiveProfile = useCallback(
     (id: string) => {
-      if (state.profiles.some((p) => p.id === id)) {
-        persist(state.profiles, id);
+      if (profiles.some((p) => p.id === id)) {
+        persistActiveSemestre({ ...activeSemestre, activeProfileId: id });
       }
     },
-    [state.profiles, persist],
+    [profiles, activeSemestre, persistActiveSemestre],
   );
 
   const createProfile = useCallback(() => {
-    const count = state.profiles.length + 1;
-    const newProfile: Profile = {
-      id: crypto.randomUUID(),
-      name: `Perfil ${count}`,
-      materias: [],
-      createdAt: Date.now(),
-    };
-    persist([...state.profiles, newProfile], newProfile.id);
+    const newProfile = buildProfile(`Perfil ${profiles.length + 1}`);
+    persistActiveSemestre({
+      profiles: [...profiles, newProfile],
+      activeProfileId: newProfile.id,
+    });
     return newProfile;
-  }, [state.profiles, persist]);
+  }, [profiles, persistActiveSemestre]);
 
   const deleteProfile = useCallback(
     (id: string) => {
-      const filtered = state.profiles.filter((p) => p.id !== id);
+      const filtered = profiles.filter((p) => p.id !== id);
       if (filtered.length === 0) {
-        const fallback: Profile = {
-          id: crypto.randomUUID(),
-          name: "Predeterminado",
-          materias: [],
-          createdAt: Date.now(),
-        };
-        persist([fallback], fallback.id);
-      } else {
-        const nextActive =
-          state.activeProfileId === id ? filtered[0].id : state.activeProfileId;
-        persist(filtered, nextActive);
+        persistActiveSemestre(createEmptySemestre());
+        return;
       }
+      persistActiveSemestre({
+        profiles: filtered,
+        activeProfileId:
+          activeSemestre.activeProfileId === id
+            ? filtered[0].id
+            : activeSemestre.activeProfileId,
+      });
     },
-    [state.profiles, state.activeProfileId, persist],
+    [profiles, activeSemestre, persistActiveSemestre],
   );
 
   const renameProfile = useCallback(
     (id: string, name: string) => {
       const trimmed = name.trim();
       if (!trimmed) return;
-      const profiles = state.profiles.map((p) =>
-        p.id === id ? { ...p, name: trimmed } : p,
-      );
-      persist(profiles, state.activeProfileId);
+      persistActiveSemestre({
+        ...activeSemestre,
+        profiles: profiles.map((p) =>
+          p.id === id ? { ...p, name: trimmed } : p,
+        ),
+      });
     },
-    [state.profiles, state.activeProfileId, persist],
+    [profiles, activeSemestre, persistActiveSemestre],
   );
 
   const duplicateProfile = useCallback(
     (id: string) => {
-      const source = state.profiles.find((p) => p.id === id);
+      const source = profiles.find((p) => p.id === id);
       if (!source) return null;
       const newProfile: Profile = {
-        id: crypto.randomUUID(),
-        name: `${source.name} (copia)`,
+        ...buildProfile(`${source.name} (copia)`),
         materias: [...source.materias],
-        createdAt: Date.now(),
       };
-      persist([...state.profiles, newProfile], newProfile.id);
+      persistActiveSemestre({
+        profiles: [...profiles, newProfile],
+        activeProfileId: newProfile.id,
+      });
       return newProfile;
     },
-    [state.profiles, persist],
+    [profiles, persistActiveSemestre],
   );
 
   return {
-    profiles: state.profiles,
+    profiles,
     activeProfile,
+    activeSemestreId,
+    setActiveSemestreId,
     materiasSeleccionadas,
     pushManyToMateriasSeleccionadas,
     pushToMateriasSeleccionadas,
