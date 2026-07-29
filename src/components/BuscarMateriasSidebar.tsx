@@ -13,6 +13,7 @@ import { useNavigate } from "react-router";
 
 interface BuscarMateriasSidebarProps {
   selectedMaterias: MateriaByComisionDTO[];
+  semestreId: number;
   pushToMateriasSeleccionadas: (nuevaMateria: MateriaByComisionDTO) => void;
   pushManyToMateriasSeleccionadas: (
     nuevasMaterias: MateriaByComisionDTO[],
@@ -23,6 +24,7 @@ interface BuscarMateriasSidebarProps {
 
 export default function BuscarMateriasSidebar({
   selectedMaterias,
+  semestreId,
   pushToMateriasSeleccionadas,
   pushManyToMateriasSeleccionadas,
   open,
@@ -62,6 +64,7 @@ export default function BuscarMateriasSidebar({
           <BuscarMaterias
             variant="inline"
             selectedMaterias={selectedMaterias}
+            semestreId={semestreId}
             pushManyToMateriasSeleccionadas={pushManyToMateriasSeleccionadas}
             pushToMateriasSeleccionadas={pushToMateriasSeleccionadas}
           />

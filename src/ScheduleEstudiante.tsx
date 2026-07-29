@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Navbar from "./components/Navbar";
 import NavbarExportMenu from "./components/NavbarExportMenu";
 import ProfileSwitcher from "./components/ProfileSwitcher";
+import SemestreSwitcher from "./components/SemestreSwitcher";
 import { ThemeToggle } from "./components/ui/ThemeToggle";
 import BuscarMateriasSidebar from "./components/BuscarMateriasSidebar";
 import BuscarMaterias from "./components/BuscarMaterias";
@@ -11,6 +12,7 @@ import SelectedMateriasList from "./components/SelectedMateriasList";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useProfiles } from "./hooks/useProfiles";
+import { useSemestres } from "./hooks/useSemestres";
 import { useTheme } from "next-themes";
 import { Button } from "./components/ui/button";
 import { useNavigate } from "react-router";
@@ -19,6 +21,8 @@ function ScheduleEstudiante() {
   const {
     profiles,
     activeProfile,
+    activeSemestreId,
+    setActiveSemestreId,
     materiasSeleccionadas,
     pushToMateriasSeleccionadas,
     pushManyToMateriasSeleccionadas,
@@ -35,7 +39,20 @@ function ScheduleEstudiante() {
   const { resolvedTheme } = useTheme();
 
   const navigate = useNavigate();
+  const { semestres, fetchSemestres } = useSemestres();
   const hasSelectedMaterias = materiasSeleccionadas.length > 0;
+
+  useEffect(() => {
+    fetchSemestres();
+  }, [fetchSemestres]);
+
+  // Si el semestre guardado ya no existe en la base de datos (p. ej. se
+  // renumeraron las filas), volvemos al primero disponible.
+  useEffect(() => {
+    if (!semestres.length) return;
+    if (semestres.some((s) => s.id === activeSemestreId)) return;
+    setActiveSemestreId(semestres[0].id);
+  }, [semestres, activeSemestreId, setActiveSemestreId]);
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const exportStartHour = useMemo(() => {
@@ -99,6 +116,11 @@ function ScheduleEstudiante() {
         rightContent={
           <>
             <ThemeToggle />
+            <SemestreSwitcher
+              semestres={semestres}
+              activeSemestreId={activeSemestreId}
+              onSelectSemestre={setActiveSemestreId}
+            />
             <ProfileSwitcher
               profiles={profiles}
               activeProfile={activeProfile}
@@ -118,6 +140,7 @@ function ScheduleEstudiante() {
 
       <BuscarMateriasSidebar
         selectedMaterias={materiasSeleccionadas}
+        semestreId={activeSemestreId}
         pushToMateriasSeleccionadas={pushToMateriasSeleccionadas}
         pushManyToMateriasSeleccionadas={pushManyToMateriasSeleccionadas}
         open={sidebarOpen}
@@ -162,6 +185,7 @@ function ScheduleEstudiante() {
             <BuscarMaterias
               variant="inline"
               selectedMaterias={materiasSeleccionadas}
+              semestreId={activeSemestreId}
               pushManyToMateriasSeleccionadas={pushManyToMateriasSeleccionadas}
               pushToMateriasSeleccionadas={pushToMateriasSeleccionadas}
             />

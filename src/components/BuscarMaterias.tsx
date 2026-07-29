@@ -34,6 +34,7 @@ import { useMaterias } from "@/hooks/useMaterias";
 
 export interface BuscarMateriasProps {
   selectedMaterias: MateriaByComisionDTO[];
+  semestreId: number;
   pushToMateriasSeleccionadas: (nuevaMateria: MateriaByComisionDTO) => void;
   pushManyToMateriasSeleccionadas: (
     nuevasMaterias: MateriaByComisionDTO[],
@@ -45,6 +46,7 @@ type FilterValues = "byComision" | "byMateria";
 
 export default function BuscarMaterias({
   selectedMaterias,
+  semestreId,
   pushToMateriasSeleccionadas,
   pushManyToMateriasSeleccionadas,
   variant = "card",
@@ -82,6 +84,7 @@ export default function BuscarMaterias({
   const {
     carreraMaterias,
     fetchCarreraMaterias,
+    clearCarreraMaterias,
     loading: searchLoading,
     error: searchError,
   } = useCarreraMateriasFiltered();
@@ -104,6 +107,13 @@ export default function BuscarMaterias({
     if (!carreraMaterias) return;
     setMateriasSeleccionables(carreraMaterias);
   }, [carreraMaterias]);
+
+  // Los resultados pertenecen al semestre en el que se buscaron: al cambiar de
+  // cuatrimestre quedan obsoletos.
+  useEffect(() => {
+    setMateriasSeleccionables(undefined);
+    clearCarreraMaterias();
+  }, [semestreId, clearCarreraMaterias]);
 
   const handleValueChangeCarrera = (carreraValue: string) => {
     const selectedCarreraId = Number(carreraValue);
@@ -145,14 +155,20 @@ export default function BuscarMaterias({
     if (!selectedPlan) return;
     if (activeTab === "byComision") {
       if (!selectedComision) return;
-      fetchCarreraMaterias(activeTab, selectedPlan?.id, selectedComision.id);
+      fetchCarreraMaterias(
+        activeTab,
+        selectedPlan.id,
+        semestreId,
+        selectedComision.id,
+      );
       return;
     }
 
     if (!selectedMateria) return;
     fetchCarreraMaterias(
       activeTab,
-      selectedPlan?.id,
+      selectedPlan.id,
+      semestreId,
       undefined,
       selectedMateria.id,
     );
