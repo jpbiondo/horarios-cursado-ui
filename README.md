@@ -5,12 +5,12 @@ Aplicación web para armar y visualizar horarios de materias de la UTN. Permite 
 ## Funcionalidades
 
 - **Buscar materias** por carrera, plan y comisión **o por materia** (tabs)
+- **Selector de cuatrimestre**: cada semestre tiene sus propios perfiles
 - **Perfiles múltiples**: crear, renombrar, duplicar y eliminar perfiles
 - **Vista semanal** con indicador de hora actual
-- **Exportar** a imagen PNG o archivo ICS (Google Calendar, Outlook, etc.)
+- **Exportar** a imagen PNG
 - **Colores por materia** (paleta de 10 colores distintos)
 - **Detección de superposición** de horarios (aviso si superan 45 min)
-- **Reinicio automático** al terminar el semestre (localStorage se limpia)
 - **Toasts** para errores y avisos
 - **Tema claro/oscuro**
 - **Responsive** con sidebar en desktop y sheet en móvil
@@ -45,12 +45,40 @@ npm run test:watch  # watch mode
 npm run build
 ```
 
+## Semestres
+
+Los cuatrimestres se leen de la tabla `semestre`, así que **no hace falta tocar
+código ni redeployar al empezar un semestre nuevo**: alcanza con cargar los
+datos en la base.
+
+- La fila cuyo id es `ANUAL_SEMESTRE_ID` (2) representa las materias **anuales**.
+  No es un cuatrimestre seleccionable: se incluye siempre en la búsqueda, sea
+  cual sea el semestre activo.
+- El resto de las filas de `semestre` son los cuatrimestres seleccionables.
+- El selector aparece en la navbar **solo cuando hay dos o más** cuatrimestres
+  cargados. Con uno solo no habría nada que elegir, así que se oculta.
+- Cada semestre guarda sus propios perfiles en `localStorage`, de modo que las
+  materias de un cuatrimestre nunca se mezclan con las del otro.
+
+Para dar de alta el 2do cuatrimestre:
+
+```sql
+insert into semestre (id, nombre) values (3, '2');
+-- y luego las filas de carrera_plan_comision_materia con semestre_id = 3
+```
+
+El nombre de la fila (`'2'`) se traduce a la etiqueta que se muestra mediante
+`SEMESTRE_LABELS` en `src/constants.ts`. Si aparece un nombre desconocido se
+muestra tal cual.
+
 ## Configuración
 
 Editar `src/constants.ts`:
 
-- **Fechas del semestre** para exportar ICS: `SEMESTER_START`, `SEMESTER_END`
-- **IDs de semestre** en la base de datos: `CURRENT_SEMESTRE_ID`, `YEARLY_SEMESTER_ID` (materias anuales)
+- **Fechas para exportar ICS**: `SEMESTER_START`, `SEMESTER_END`
+- **ID de las materias anuales**: `ANUAL_SEMESTRE_ID`
+- **Semestre preseleccionado**: `DEFAULT_SEMESTRE_ID`
+- **Etiquetas de los cuatrimestres**: `SEMESTRE_LABELS`
 
 ## Contribuir
 
