@@ -2,7 +2,8 @@ import { CalendarSearch } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { WEEKDAYS } from "../constants";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { EVENT_COLOR_CLASSES, parseConsultasToEvents } from "../lib/utils";
+import { parseConsultasToEvents } from "../lib/utils";
+import { getEventAccent, getEventSurface } from "../lib/eventColors";
 import { Badge } from "./ui/badge";
 import { Skeleton } from "./ui/skeleton";
 import { Consulta } from "@/types/Consulta";
@@ -137,32 +138,15 @@ export default function WeeklyConsultas({
               className="flex flex-col gap-3 md:flex-1 min-w-0 md:p-3"
             >
               <h2
-                className={`md:text-center text-base font-semibold uppercase tracking-wide text-foreground`}
+                className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground md:text-center"
               >
                 {dayLabel}
               </h2>
 
               <div className="flex flex-col gap-2 flex-1">
                 {dayEvents.map((event, eventIndex) => {
-                  const bgClass =
-                    EVENT_COLOR_CLASSES[event.color] ??
-                    "bg-neutral/20 border-neutral text-neutral-content";
-
-                  const leftBorderMap: Record<string, string> = {
-                    blue: "border-l-4 border-l-blue-500",
-                    red: "border-l-4 border-l-red-500",
-                    green: "border-l-4 border-l-green-500",
-                    orange: "border-l-4 border-l-orange-500",
-                    purple: "border-l-4 border-l-purple-500",
-                    cyan: "border-l-4 border-l-cyan-500",
-                    amber: "border-l-4 border-l-amber-500",
-                    rose: "border-l-4 border-l-rose-500",
-                    indigo: "border-l-4 border-l-indigo-500",
-                    emerald: "border-l-4 border-l-emerald-500",
-                  };
-                  const leftBorder =
-                    leftBorderMap[event.color] ??
-                    "border-l-4 border-l-neutral-500";
+                  const bgClass = getEventSurface(event.color);
+                  const leftBorder = getEventAccent(event.color);
 
                   return (
                     <>
@@ -175,16 +159,18 @@ export default function WeeklyConsultas({
                         <div
                           className={`flex flex-1 flex-col gap-1.5 p-3 md:p-3 ${bgClass} rounded-r-lg`}
                         >
-                          <span className="text-xs font-medium">
+                          <span className="text-xs font-medium tabular-nums tracking-wide opacity-70">
                             {event.endHour
                               ? event.startHour + " - " + event.endHour
                               : event.startHour}
                           </span>
-                          <div>
-                            <h3 className="font-semibold leading-tight">
+                          <div className="space-y-0.5">
+                            <h3 className="text-[0.9375rem] font-semibold leading-snug tracking-[-0.011em]">
                               {event.title}
                             </h3>
-                            <span className="text-sm">{event.desc}</span>
+                            <span className="block text-sm leading-snug opacity-75">
+                              {event.desc}
+                            </span>
                           </div>
                           {event.comisionNombre && (
                             <Badge

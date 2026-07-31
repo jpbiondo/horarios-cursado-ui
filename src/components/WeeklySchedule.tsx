@@ -5,10 +5,10 @@ import { DAY_HOURS, WEEKDAYS } from "../constants";
 import {
   getDifferenceInHours,
   getHours,
-  EVENT_COLOR_CLASSES,
   parseCarreraMateriasToEvents,
   parseTime,
 } from "../lib/utils";
+import { getEventSurface } from "../lib/eventColors";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 import { Badge } from "./ui/badge";
 import { MateriaConsultasModal } from "./MateriaConsultasModal";
@@ -154,9 +154,7 @@ const WeeklySchedule = ({
                     event.endHour,
                   );
 
-                  const bgClass =
-                    EVENT_COLOR_CLASSES[event.color] ||
-                    "bg-neutral/20 border-neutral text-neutral-content";
+                  const bgClass = getEventSurface(event.color);
                   return (
                     <div
                       role="button"
@@ -168,10 +166,10 @@ const WeeklySchedule = ({
                         height: `${durationInHours * heightInRem}rem`,
                       }}
                     >
-                      <span className="text-sm text-center line-clamp-2">
+                      <span className="text-center text-sm font-semibold leading-snug tracking-[-0.011em] line-clamp-2">
                         {event.title}
                       </span>
-                      <span className="text-xs font-medium">{`${event.startHour}-${event.endHour}`}</span>
+                      <span className="text-xs font-medium tabular-nums tracking-wide opacity-70">{`${event.startHour}-${event.endHour}`}</span>
                     </div>
                   );
                 });
