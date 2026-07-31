@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Trash, X } from "lucide-react";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
-import { getMateriaColor, EVENT_COLOR_CLASSES } from "../lib/utils";
+import { getMateriaColor } from "../lib/utils";
+import { EVENT_COLOR_CLASSES } from "../lib/eventColors";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 
