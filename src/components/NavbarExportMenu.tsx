@@ -22,6 +22,7 @@ export default function NavbarExportMenu({
         <Button
           size="icon"
           variant="default"
+          shape="circle"
           disabled={!hasSelectedMaterias}
           aria-label="Exportar horario"
         >
