@@ -1,3 +1,5 @@
+import type { Semestre } from "./types/Semestre";
+
 export const WEEKDAYS = ["lun", "mar", "mié", "jue", "vie", "sáb"];
 
 export const DAY_HOURS = 24;
@@ -21,12 +23,21 @@ export const ANUAL_SEMESTRE_ID = 2;
 export const DEFAULT_SEMESTRE_ID = 1;
 
 /**
- * Etiquetas para mostrar los semestres. La clave es `semestre.nombre` tal como
- * está en la base de datos; si aparece un nombre desconocido se muestra el
- * valor crudo.
+ * Las filas de la tabla `semestre`, tal cual están en la base. Son fijas, así
+ * que se declaran acá en vez de pedirlas por red en cada arranque. `nombre` es
+ * el valor crudo de la columna.
  */
-export const SEMESTRE_LABELS: Record<string, { label: string; short: string }> =
-  {
-    "1": { label: "1er cuatrimestre", short: "1C" },
-    "2": { label: "2do cuatrimestre", short: "2C" },
-  };
+export const SEMESTRES: Semestre[] = [
+  { id: 1, nombre: "1", label: "1er semestre", short: "1S" },
+  { id: ANUAL_SEMESTRE_ID, nombre: "A", label: "Anual", short: "A" },
+  { id: 3, nombre: "2", label: "2do semestre", short: "2S" },
+];
+
+/**
+ * Los que el usuario puede elegir. Las anuales quedan afuera porque no son un
+ * cuatrimestre en sí: se incluyen siempre en la búsqueda, cualquiera sea el
+ * cuatrimestre elegido (ver `useCarreraMateriasFiltered`).
+ */
+export const SEMESTRES_SELECCIONABLES = SEMESTRES.filter(
+  (semestre) => semestre.id !== ANUAL_SEMESTRE_ID,
+);
