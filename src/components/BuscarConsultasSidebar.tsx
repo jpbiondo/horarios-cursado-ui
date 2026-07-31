@@ -27,7 +27,8 @@ export default function BuscarConsultasSidebar({
       <Button
         variant="default"
         size="icon-lg"
-        className="fixed bottom-2 right-2 z-30 lg:hidden h-12 w-12"
+        shape="circle"
+        className="fixed bottom-4 right-4 z-30 lg:hidden h-14 w-14 shadow-lg hover:shadow-xl"
         aria-label="Buscar Materias"
         onClick={() => onOpenChange(true)}
       >
