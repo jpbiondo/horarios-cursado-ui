@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clock, Loader2, Plus, PlusIcon, Search } from "lucide-react";
 import { useCarreras } from "../hooks/useCarreras";
 import { usePlanes } from "../hooks/usePlanes";
@@ -62,6 +62,12 @@ export default function BuscarMaterias({
 
   const [activeTab, setActiveTab] = useState<FilterValues>("byComision");
 
+  // El panel entero scrollea como una sola pieza. A 1280x720 el formulario ya
+  // ocupa casi toda la columna, así que al llegar resultados lo llevamos solo
+  // hasta ellos en vez de esperar que el usuario descubra que hay más abajo.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const resultadosRef = useRef<HTMLDivElement>(null);
+
   const {
     carreras,
     fetchCarreras,
@@ -107,6 +113,28 @@ export default function BuscarMaterias({
     if (!carreraMaterias) return;
     setMateriasSeleccionables(carreraMaterias);
   }, [carreraMaterias]);
+
+  // Al llegar resultados, bajamos el panel hasta ellos. Sin esto quedan fuera
+  // de la ventana: el formulario mide más que la columna en pantallas chicas.
+  // Depende de `materiasSeleccionables` y no de `carreraMaterias`: el ref recién
+  // existe en el render que efectivamente dibuja el listado.
+  useEffect(() => {
+    if (!materiasSeleccionables?.length) return;
+    // Un frame de gracia para que el listado esté pintado y sea medible.
+    const frame = requestAnimationFrame(() => {
+      const scroller = scrollerRef.current;
+      const resultados = resultadosRef.current;
+      if (!scroller || !resultados) return;
+      const prefiereMenosMovimiento = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      scroller.scrollTo({
+        top: resultados.offsetTop,
+        behavior: prefiereMenosMovimiento ? "auto" : "smooth",
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [materiasSeleccionables]);
 
   // Los resultados pertenecen al semestre en el que se buscaron: al cambiar de
   // cuatrimestre quedan obsoletos.
@@ -246,9 +274,9 @@ export default function BuscarMaterias({
   };
 
   const formContent = (
-    <div className="pt-4 space-y-6 flex flex-col flex-1 min-h-0">
-      <div className="px-2 space-y-6 flex-shrink-0">
-        <div className="grid gap-3">
+    <div>
+      <div className="space-y-4 px-4 py-4">
+        <div className="grid gap-2">
           <Label>Carrera</Label>
           <Select
             name="selectedCarrera"
@@ -267,7 +295,7 @@ export default function BuscarMaterias({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-3">
+        <div className="grid gap-2">
           <Label>Planes</Label>
           <Select
             name="selectedPlan"
@@ -288,7 +316,7 @@ export default function BuscarMaterias({
         </div>
         <Tabs
           value={activeTab}
-          className="grid gap-3"
+          className="grid gap-2"
           onValueChange={handleFiltradoChange}
         >
           <TabsList className="w-full">
@@ -296,7 +324,7 @@ export default function BuscarMaterias({
             <TabsTrigger value="byMateria">Por Materia</TabsTrigger>
           </TabsList>
           <TabsContent value="byComision">
-            <div className="grid gap-3">
+            <div className="grid gap-2">
               <Label>Comisiones</Label>
               <Select
                 name="selectedComision"
@@ -316,7 +344,7 @@ export default function BuscarMaterias({
             </div>
           </TabsContent>
           <TabsContent value="byMateria">
-            <div className="grid gap-3">
+            <div className="grid gap-2">
               <Label>Materias</Label>
               <Select
                 name="selectedMateria"
@@ -357,9 +385,9 @@ export default function BuscarMaterias({
       </div>
 
       {materiasSeleccionables && materiasSeleccionables.length > 0 && (
-        <div className="px-1 flex-1 min-h-0 flex flex-col">
-          <div className="flex flex-row items-center justify-between mb-3">
-            <h3 className="pl-3 text-sm font-semibold leading-none flex-shrink-0">
+        <div ref={resultadosRef} className="border-t border-border">
+          <div className="flex flex-row items-center justify-between px-3 pt-3 pb-2">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Resultados
             </h3>
 
@@ -373,7 +401,7 @@ export default function BuscarMaterias({
               Añadir todo
             </Button>
           </div>
-          <div className="flex-1 min-h-0 overflow-auto">
+          <div className="px-3 pb-4">
             {materiasSeleccionables.map((carreraMateria) => {
               const yaSeleccionada = materiaYaSeleccionada(
                 carreraMateria,
@@ -441,5 +469,11 @@ export default function BuscarMaterias({
     );
   }
 
-  return <div className="flex-1 overflow-y-auto px-4">{formContent}</div>;
+  // `relative` para que el offsetTop de los resultados se mida contra este
+  // scroller y no contra un ancestro posicionado más arriba.
+  return (
+    <div ref={scrollerRef} className="relative flex-1 overflow-y-auto">
+      {formContent}
+    </div>
+  );
 }
