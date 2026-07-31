@@ -1,10 +1,8 @@
 import { CalendarSearch } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { WEEKDAYS } from "../constants";
-import {
-  EVENT_COLOR_CLASSES,
-  parseCarreraMateriasToEvents,
-} from "../lib/utils";
+import { parseCarreraMateriasToEvents } from "../lib/utils";
+import { getEventAccent, getEventSurface } from "../lib/eventColors";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 import { Badge } from "./ui/badge";
 import { MateriaConsultasModal } from "./MateriaConsultasModal";
@@ -81,32 +79,15 @@ export default function MobileWeeklySchedule({
         return (
           <section key={dayKey} className="flex flex-col gap-3">
             <h2
-              className={`text-base font-semibold uppercase tracking-wide text-foreground`}
+              className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground"
             >
               {dayLabel}
             </h2>
 
             <div className="flex flex-col gap-2">
               {dayEvents.map((event, eventIndex) => {
-                const bgClass =
-                  EVENT_COLOR_CLASSES[event.color] ??
-                  "bg-neutral/20 border-neutral text-neutral-content";
-
-                const leftBorderMap: Record<string, string> = {
-                  blue: "border-l-4 border-l-blue-500",
-                  red: "border-l-4 border-l-red-500",
-                  green: "border-l-4 border-l-green-500",
-                  orange: "border-l-4 border-l-orange-500",
-                  purple: "border-l-4 border-l-purple-500",
-                  cyan: "border-l-4 border-l-cyan-500",
-                  amber: "border-l-4 border-l-amber-500",
-                  rose: "border-l-4 border-l-rose-500",
-                  indigo: "border-l-4 border-l-indigo-500",
-                  emerald: "border-l-4 border-l-emerald-500",
-                };
-                const leftBorder =
-                  leftBorderMap[event.color] ??
-                  "border-l-4 border-l-neutral-500";
+                const bgClass = getEventSurface(event.color);
+                const leftBorder = getEventAccent(event.color);
 
                 const lastSpace = event.desc.lastIndexOf(" ");
                 const subjectName =
@@ -122,10 +103,10 @@ export default function MobileWeeklySchedule({
                     <div
                       className={`flex flex-1 flex-col gap-1.5 p-3 ${bgClass} rounded-r-lg`}
                     >
-                      <span className="text-xs font-medium">
+                      <span className="text-xs font-medium tabular-nums tracking-wide opacity-70">
                         {event.startHour} - {event.endHour}
                       </span>
-                      <h3 className="font-semibold leading-tight">
+                      <h3 className="text-[0.9375rem] font-semibold leading-snug tracking-[-0.011em]">
                         {subjectName}
                       </h3>
                       {event.comisionNombre && (
