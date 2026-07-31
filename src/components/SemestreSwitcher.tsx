@@ -1,70 +1,49 @@
-import { Check, ChevronDown, CalendarRange } from "lucide-react";
-import type { Semestre } from "@/types/Semestre";
-import { Button } from "./ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
+import { SEMESTRES_SELECCIONABLES } from "@/constants";
+import { Switcher, SwitcherItem } from "./ui/switcher";
 
 interface SemestreSwitcherProps {
-  semestres: Semestre[];
   activeSemestreId: number;
   onSelectSemestre: (id: number) => void;
+  className?: string;
 }
 
+/**
+ * Control segmentado en vez de un desplegable: son pocas opciones fijas, así que
+ * se cambia con un solo click y todas quedan a la vista.
+ */
 export default function SemestreSwitcher({
-  semestres,
   activeSemestreId,
   onSelectSemestre,
+  className,
 }: SemestreSwitcherProps) {
-  // Con un solo cuatrimestre cargado el selector no ofrece nada: se oculta
-  // hasta que exista más de uno en la base de datos.
-  if (semestres.length < 2) return null;
-
-  const activeSemestre =
-    semestres.find((s) => s.id === activeSemestreId) ?? semestres[0];
+  // `activeSemestreId` viene de localStorage, donde sólo se valida que sea un
+  // número: puede apuntar a un id que ya no existe.
+  const activeId = SEMESTRES_SELECCIONABLES.some(
+    (s) => s.id === activeSemestreId,
+  )
+    ? activeSemestreId
+    : SEMESTRES_SELECCIONABLES[0].id;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="min-w-0 gap-1.5 px-2 sm:px-3 touch-manipulation min-h-10"
-          aria-label="Cambiar semestre"
+    <Switcher
+      type="single"
+      value={String(activeId)}
+      // Radix emite "" al intentar deseleccionar: siempre hay un semestre activo.
+      onValueChange={(value) => value && onSelectSemestre(Number(value))}
+      aria-label="Semestre"
+      className={className}
+    >
+      {SEMESTRES_SELECCIONABLES.map((semestre) => (
+        <SwitcherItem
+          key={semestre.id}
+          value={String(semestre.id)}
+          aria-label={semestre.label}
+          title={semestre.label}
         >
-          <CalendarRange className="size-4 shrink-0" />
-          <span className="sm:hidden">{activeSemestre.short}</span>
-          <span className="hidden sm:inline truncate max-w-[10rem]">
-            {activeSemestre.label}
-          </span>
-          <ChevronDown className="size-4 shrink-0" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        side="bottom"
-        className="w-[min(calc(100vw-2rem),16rem)]"
-      >
-        {semestres.map((semestre) => {
-          const isActive = semestre.id === activeSemestre.id;
-          return (
-            <DropdownMenuItem
-              key={semestre.id}
-              className="py-2.5 min-h-11 touch-manipulation"
-              onClick={() => onSelectSemestre(semestre.id)}
-              aria-current={isActive ? "true" : undefined}
-            >
-              <span className="w-4 shrink-0">
-                {isActive && <Check className="size-4" />}
-              </span>
-              <span className="truncate flex-1">{semestre.label}</span>
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <span className="sm:hidden">{semestre.short}</span>
+          <span className="hidden sm:inline">{semestre.label}</span>
+        </SwitcherItem>
+      ))}
+    </Switcher>
   );
 }
