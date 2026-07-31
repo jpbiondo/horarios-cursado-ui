@@ -23,14 +23,18 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Label } from "./ui/label";
+import { SEMESTRES } from "@/constants";
 
 interface ProfileSwitcherProps {
   profiles: Profile[];
   activeProfile: Profile | null;
+  /** Los perfiles se guardan por semestre; se usa para decir de cuál son. */
+  activeSemestreId: number;
   onSelectProfile: (id: string) => void;
   onCreateProfile: () => void;
   onRenameProfile: (id: string, name: string) => void;
@@ -41,12 +45,19 @@ interface ProfileSwitcherProps {
 export default function ProfileSwitcher({
   profiles,
   activeProfile,
+  activeSemestreId,
   onSelectProfile,
   onCreateProfile,
   onRenameProfile,
   onDuplicateProfile,
   onDeleteProfile,
 }: ProfileSwitcherProps) {
+  // Cada semestre guarda sus propios perfiles, así que la lista cambia entera
+  // al cambiar de semestre. Sin decirlo, parece que se perdieron.
+  const semestreLabel = SEMESTRES.find(
+    (semestre) => semestre.id === activeSemestreId,
+  )?.label;
+
   const [manageOpen, setManageOpen] = useState(false);
   const [renameProfileState, setRenameProfileState] = useState<Profile | null>(
     null,
@@ -82,16 +93,16 @@ export default function ProfileSwitcher({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="min-w-0 gap-1.5 px-2 sm:px-3 touch-manipulation min-h-10"
+            className="group min-w-0 gap-1.5 rounded-full px-3 touch-manipulation min-h-9 data-[state=open]:bg-accent"
             aria-label="Cambiar perfil"
           >
             <User className="size-4 shrink-0" />
             <span className="truncate max-w-[7rem] sm:max-w-[10rem]">
               {activeProfile?.name ?? "Perfil"}
             </span>
-            <ChevronDown className="size-4 shrink-0" />
+            <ChevronDown className="size-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -99,6 +110,11 @@ export default function ProfileSwitcher({
           side="bottom"
           className="w-[min(calc(100vw-2rem),16rem)] max-h-[70vh] overflow-y-auto"
         >
+          {semestreLabel && (
+            <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Perfiles de {semestreLabel}
+            </DropdownMenuLabel>
+          )}
           {profiles.map((profile) => {
             const isActive = profile.id === activeProfile?.id;
             return (
@@ -139,6 +155,12 @@ export default function ProfileSwitcher({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Perfiles</DialogTitle>
+            {semestreLabel && (
+              <DialogDescription>
+                Estás viendo los perfiles de {semestreLabel}. Cada semestre
+                guarda los suyos por separado.
+              </DialogDescription>
+            )}
           </DialogHeader>
           <div className="flex flex-col gap-2 overflow-y-auto py-4">
             {profiles.map((profile) => (
