@@ -91,17 +91,19 @@ function ScheduleConsultas() {
   };
 
   return (
-    <div className="app-root bg-base-200 min-h-0 h-full flex flex-col overflow-hidden relative">
+    <div className="app-root bg-background min-h-0 h-full flex flex-col overflow-hidden relative">
       <Navbar
         rightContent={
           <>
             <Button
               variant="outline"
+              size="sm"
               onClick={handleCopyLink}
-              className="gap-2"
+              className="gap-1.5 px-2 sm:px-3 min-h-10 touch-manipulation"
+              aria-label="Copiar link"
             >
-              <Copy className="size-4" />
-              Copiar link
+              <Copy className="size-4 shrink-0" />
+              <span className="hidden sm:inline">Copiar link</span>
             </Button>
             <ThemeToggle />
           </>
@@ -137,10 +139,12 @@ function ScheduleConsultas() {
 
             <div className="fixed bottom-0 z-10 w-full border-t border-border"></div>
           </div>
-          <aside className="w-80 min-w-80 flex-shrink-0 flex-col border-r border-border bg-background overflow-hidden hidden lg:flex">
+          <aside className="w-80 min-w-80 shrink-0 flex-col border-l border-border bg-card overflow-hidden hidden lg:flex">
             <div className="px-4 py-3 border-b border-border">
-              <h2 className="text-md font-semibold">Buscar consultas</h2>
-              <p className="text-sm text-muted-foreground">
+              <h2 className="text-sm font-semibold leading-snug tracking-[-0.011em]">
+                Buscar consultas
+              </h2>
+              <p className="text-xs text-muted-foreground">
                 Busca consultas para añadir al calendario
               </p>
             </div>
