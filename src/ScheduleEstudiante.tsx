@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Navbar from "./components/Navbar";
-import NavbarExportMenu from "./components/NavbarExportMenu";
-import ProfileSwitcher from "./components/ProfileSwitcher";
-import SemestreSwitcher from "./components/SemestreSwitcher";
+import ScheduleToolbar from "./components/ScheduleToolbar";
 import { ThemeToggle } from "./components/ui/ThemeToggle";
 import BuscarMateriasSidebar from "./components/BuscarMateriasSidebar";
 import BuscarMaterias from "./components/BuscarMaterias";
@@ -12,10 +10,8 @@ import SelectedMateriasList from "./components/SelectedMateriasList";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useProfiles } from "./hooks/useProfiles";
-import { useSemestres } from "./hooks/useSemestres";
+import { SEMESTRES_SELECCIONABLES } from "./constants";
 import { useTheme } from "next-themes";
-import { Button } from "./components/ui/button";
-import { useNavigate } from "react-router";
 
 function ScheduleEstudiante() {
   const {
@@ -38,21 +34,15 @@ function ScheduleEstudiante() {
   const exportScheduleRefCropped = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
 
-  const navigate = useNavigate();
-  const { semestres, fetchSemestres } = useSemestres();
   const hasSelectedMaterias = materiasSeleccionadas.length > 0;
 
+  // El semestre guardado en localStorage sólo se valida como número, así que
+  // puede apuntar a un id que ya no sea elegible (p. ej. el anual, guardado por
+  // una versión anterior). En ese caso volvemos al primero.
   useEffect(() => {
-    fetchSemestres();
-  }, [fetchSemestres]);
-
-  // Si el semestre guardado ya no existe en la base de datos (p. ej. se
-  // renumeraron las filas), volvemos al primero disponible.
-  useEffect(() => {
-    if (!semestres.length) return;
-    if (semestres.some((s) => s.id === activeSemestreId)) return;
-    setActiveSemestreId(semestres[0].id);
-  }, [semestres, activeSemestreId, setActiveSemestreId]);
+    if (SEMESTRES_SELECCIONABLES.some((s) => s.id === activeSemestreId)) return;
+    setActiveSemestreId(SEMESTRES_SELECCIONABLES[0].id);
+  }, [activeSemestreId, setActiveSemestreId]);
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const exportStartHour = useMemo(() => {
@@ -111,32 +101,8 @@ function ScheduleEstudiante() {
   };
 
   return (
-    <div className="app-root bg-base-200 min-h-0 h-full flex flex-col overflow-hidden relative">
-      <Navbar
-        rightContent={
-          <>
-            <ThemeToggle />
-            <SemestreSwitcher
-              semestres={semestres}
-              activeSemestreId={activeSemestreId}
-              onSelectSemestre={setActiveSemestreId}
-            />
-            <ProfileSwitcher
-              profiles={profiles}
-              activeProfile={activeProfile}
-              onSelectProfile={setActiveProfile}
-              onCreateProfile={createProfile}
-              onRenameProfile={renameProfile}
-              onDuplicateProfile={duplicateProfile}
-              onDeleteProfile={deleteProfile}
-            />
-            <NavbarExportMenu
-              hasSelectedMaterias={hasSelectedMaterias}
-              onExportPng={handleExportPng}
-            />
-          </>
-        }
-      />
+    <div className="app-root bg-background min-h-0 h-full flex flex-col overflow-hidden relative">
+      <Navbar rightContent={<ThemeToggle />} />
 
       <BuscarMateriasSidebar
         selectedMaterias={materiasSeleccionadas}
@@ -148,39 +114,52 @@ function ScheduleEstudiante() {
       />
 
       <main className="w-full max-w-full mx-auto flex-1 min-h-0 flex flex-col relative">
-        <SelectedMateriasList
-          selectedMaterias={materiasSeleccionadas}
-          popFromMateriasSeleccionadas={popFromMateriasSeleccionadas}
-          deleteAllMateriasSeleccionadas={deleteAllMateriasSeleccionadas}
+        <ScheduleToolbar
+          activeSemestreId={activeSemestreId}
+          onSelectSemestre={setActiveSemestreId}
+          profiles={profiles}
+          activeProfile={activeProfile}
+          onSelectProfile={setActiveProfile}
+          onCreateProfile={createProfile}
+          onRenameProfile={renameProfile}
+          onDuplicateProfile={duplicateProfile}
+          onDeleteProfile={deleteProfile}
+          hasSelectedMaterias={hasSelectedMaterias}
+          onExportPng={handleExportPng}
         />
         <div className="flex-1 min-h-0 flex flex-row gap-0 overflow-hidden w-full">
-          <div className="schedule-scroll flex-1 flex flex-col relative min-h-0 overflow-y-auto overflow-x-auto touch-pan-y">
-            <div className="hidden md:block flex-1">
-              <WeeklySchedule
-                selectedMaterias={materiasSeleccionadas}
-                heightInRem={3}
-              />
+          {/* Columna del calendario. La lista de materias elegidas es contenido
+              del calendario, no cromo global: vive acá adentro y no arriba de
+              todo. Así el panel de búsqueda arranca justo debajo de la toolbar
+              y gana la altura que antes le comía esa fila. */}
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+            <SelectedMateriasList
+              selectedMaterias={materiasSeleccionadas}
+              popFromMateriasSeleccionadas={popFromMateriasSeleccionadas}
+              deleteAllMateriasSeleccionadas={deleteAllMateriasSeleccionadas}
+            />
+            <div className="schedule-scroll flex-1 flex flex-col relative min-h-0 overflow-y-auto overflow-x-auto touch-pan-y">
+              <div className="hidden md:block flex-1">
+                <WeeklySchedule
+                  selectedMaterias={materiasSeleccionadas}
+                  heightInRem={3}
+                />
+              </div>
+              <div className="md:hidden px-4 pt-4 flex-1">
+                <MobileWeeklySchedule
+                  selectedMaterias={materiasSeleccionadas}
+                />
+              </div>
             </div>
-            <div className="md:hidden px-4 pt-4 flex-1">
-              <MobileWeeklySchedule selectedMaterias={materiasSeleccionadas} />
-            </div>
-            <div className="fixed bottom-0 z-10 w-full border-t border-border"></div>
           </div>
-          <aside className="w-80 min-w-80 flex-shrink-0 flex-col border-r border-border bg-background overflow-hidden hidden lg:flex">
+          <aside className="w-80 min-w-80 flex-shrink-0 flex-col border-l border-border bg-card overflow-hidden hidden lg:flex">
             <div className="px-4 py-3 border-b border-border">
-              <h2 className="text-md font-semibold">Buscar materias</h2>
-              <p className="text-sm text-muted-foreground">
+              <h2 className="text-sm font-semibold leading-snug tracking-[-0.011em]">
+                Buscar materias
+              </h2>
+              <p className="text-xs text-muted-foreground">
                 Busca materias para añadir al calendario
               </p>
-              <Button
-                variant="link"
-                size="sm"
-                className="pl-0 cursor-pointer"
-                onClick={() => navigate("/consultas")}
-              >
-                <span className="text-green-500 font-bold">[NUEVO]</span> Ver
-                Consultas
-              </Button>
             </div>
             <BuscarMaterias
               variant="inline"
