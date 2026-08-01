@@ -10,7 +10,7 @@ import SelectedMateriasList from "./components/SelectedMateriasList";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useProfiles } from "./hooks/useProfiles";
-import { SEMESTRES_SELECCIONABLES } from "./constants";
+import { SEMESTRE_FIJO_ID, SEMESTRES_SELECCIONABLES } from "./constants";
 import { useTheme } from "next-themes";
 
 function ScheduleEstudiante() {
@@ -39,7 +39,15 @@ function ScheduleEstudiante() {
   // El semestre guardado en localStorage sólo se valida como número, así que
   // puede apuntar a un id que ya no sea elegible (p. ej. el anual, guardado por
   // una versión anterior). En ese caso volvemos al primero.
+  //
+  // Con un semestre fijado hay que forzarlo acá además de deshabilitar el
+  // switcher: si no, el control muestra el fijado pero las búsquedas siguen
+  // usando el id guardado y traen materias del semestre equivocado.
   useEffect(() => {
+    if (SEMESTRE_FIJO_ID !== null) {
+      setActiveSemestreId(SEMESTRE_FIJO_ID);
+      return;
+    }
     if (SEMESTRES_SELECCIONABLES.some((s) => s.id === activeSemestreId)) return;
     setActiveSemestreId(SEMESTRES_SELECCIONABLES[0].id);
   }, [activeSemestreId, setActiveSemestreId]);

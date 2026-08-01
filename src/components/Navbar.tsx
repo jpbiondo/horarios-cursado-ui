@@ -2,6 +2,7 @@ import { CalendarDays, MessagesSquare } from "lucide-react";
 import { Link, NavLink } from "react-router";
 import logo from "../assets/logo.png";
 import { cn } from "@/lib/utils";
+import { CONSULTAS_HABILITADO } from "@/constants";
 
 interface NavbarProps {
   rightContent?: React.ReactNode;
@@ -13,9 +14,36 @@ interface NavItemProps {
   icon: React.ComponentType<{ className?: string }>;
   /** Marca el link activo solo en la ruta exacta, sin incluir rutas anidadas. */
   end?: boolean;
+  /** La sección existe pero todavía no está disponible. */
+  disabled?: boolean;
+  /** Por qué está deshabilitada; se muestra al pasar el mouse. */
+  disabledReason?: string;
 }
 
-function NavItem({ to, label, icon: Icon, end }: NavItemProps) {
+function NavItem({
+  to,
+  label,
+  icon: Icon,
+  end,
+  disabled,
+  disabledReason,
+}: NavItemProps) {
+  // Un `span` y no un link apagado: sin `href` no hay rol de link, no recibe
+  // foco y no se puede clickear, pero el ítem sigue anunciándose y a la vista.
+  if (disabled) {
+    return (
+      <span
+        aria-disabled="true"
+        aria-label={label}
+        title={disabledReason}
+        className="flex min-h-10 cursor-not-allowed select-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground/50 sm:px-3"
+      >
+        <Icon className="size-4 shrink-0" />
+        <span className="hidden sm:inline">{label}</span>
+      </span>
+    );
+  }
+
   return (
     <NavLink
       to={to}
@@ -46,7 +74,13 @@ export default function Navbar({ rightContent }: NavbarProps) {
           </Link>
           <nav aria-label="Secciones" className="flex items-center gap-1">
             <NavItem to="/" label="Horarios" icon={CalendarDays} end />
-            <NavItem to="/consultas" label="Consultas" icon={MessagesSquare} />
+            <NavItem
+              to="/consultas"
+              label="Consultas"
+              icon={MessagesSquare}
+              disabled={!CONSULTAS_HABILITADO}
+              disabledReason="Todavía no disponible"
+            />
           </nav>
         </div>
 

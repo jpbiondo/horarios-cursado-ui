@@ -41,3 +41,19 @@ export const SEMESTRES: Semestre[] = [
 export const SEMESTRES_SELECCIONABLES = SEMESTRES.filter(
   (semestre) => semestre.id !== ANUAL_SEMESTRE_ID,
 );
+
+/**
+ * Único semestre con datos cargados por ahora (id 3 = "2do semestre"; ojo que
+ * el id 2 es el anual). Mientras tenga valor, el switcher se ve pero no se
+ * puede cambiar y la app fuerza este semestre.
+ *
+ * Para volver a habilitar el cambio: poner en `null`.
+ */
+export const SEMESTRE_FIJO_ID: number | null = 3;
+
+/**
+ * La sección de consultas todavía no está disponible. En `false` el ítem sigue
+ * visible en la navbar pero deshabilitado; la ruta se mantiene viva para que
+ * los links ya compartidos no se rompan.
+ */
+export const CONSULTAS_HABILITADO = false;
