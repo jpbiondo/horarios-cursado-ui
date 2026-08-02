@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock, Loader2, Plus, PlusIcon, Search } from "lucide-react";
 import { useCarreras } from "../hooks/useCarreras";
 import { usePlanes } from "../hooks/usePlanes";
@@ -273,6 +273,22 @@ export default function BuscarMaterias({
     );
   };
 
+  // Las comisiones se llaman "1K2", "2K3": el primer número es el año. Vienen
+  // sin ordenar de la base, y alfabéticamente "10K1" quedaría antes que "2K1".
+  const comisionesOrdenadas = useMemo(() => {
+    const anio = (nombre: string) => {
+      const n = parseInt(nombre, 10);
+      return Number.isNaN(n) ? Number.POSITIVE_INFINITY : n;
+    };
+    return [...(comisiones ?? [])].sort((a, b) => {
+      const anioA = anio(a.nombre);
+      const anioB = anio(b.nombre);
+      // Si los dos son Infinity (no empiezan con número) caen al desempate.
+      if (anioA !== anioB) return anioA - anioB;
+      return a.nombre.localeCompare(b.nombre, "es", { numeric: true });
+    });
+  }, [comisiones]);
+
   const formContent = (
     <div>
       <div className="space-y-4 px-4 py-4">
@@ -334,7 +350,7 @@ export default function BuscarMaterias({
                   <SelectValue placeholder="Seleccione una comisión" />
                 </SelectTrigger>
                 <SelectContent>
-                  {comisiones?.map((comision) => (
+                  {comisionesOrdenadas.map((comision) => (
                     <SelectItem key={comision.id} value={String(comision.id)}>
                       {comision.nombre}
                     </SelectItem>
