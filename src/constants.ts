@@ -51,9 +51,3 @@ export const SEMESTRES_SELECCIONABLES = SEMESTRES.filter(
  */
 export const SEMESTRE_FIJO_ID: number | null = 3;
 
-/**
- * La sección de consultas todavía no está disponible. En `false` el ítem sigue
- * visible en la navbar pero deshabilitado; la ruta se mantiene viva para que
- * los links ya compartidos no se rompan.
- */
-export const CONSULTAS_HABILITADO = false;

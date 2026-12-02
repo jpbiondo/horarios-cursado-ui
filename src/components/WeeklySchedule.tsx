@@ -11,7 +11,6 @@ import {
 import { getEventSurface } from "../lib/eventColors";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 import { Badge } from "./ui/badge";
-import { MateriaConsultasModal } from "./MateriaConsultasModal";
 
 const todayIndex = (() => {
   const jsDay = new Date().getDay(); // 0–6, Sun–Sat
@@ -26,6 +25,7 @@ interface WeeklyScheduleProps {
   startHourOverride?: number;
   offsetHourOverride?: number;
   heightInRem?: number;
+  onEventClick?: (event: CalendarEvent) => void;
 }
 const WeeklySchedule = ({
   selectedMaterias,
@@ -35,10 +35,9 @@ const WeeklySchedule = ({
   startHourOverride,
   offsetHourOverride,
   heightInRem = 2.5,
+  onEventClick,
 }: WeeklyScheduleProps) => {
   const [currentTime, setCurrentTime] = useState(format(new Date(), "HH:mm"));
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent>();
-  const [eventDialogOpen, setEventDialogOpen] = useState<boolean>(false);
   const calendarEvents = useMemo(
     () => parseCarreraMateriasToEvents(selectedMaterias || []),
     [selectedMaterias],
@@ -77,11 +76,6 @@ const WeeklySchedule = ({
   }, []);
 
   const isEmpty = !selectedMaterias?.length && !hideCurrentTimeIndicator;
-
-  const handleEventClick = (event: CalendarEvent) => {
-    setSelectedEvent(event);
-    setEventDialogOpen(true);
-  };
 
   if (isEmpty) {
     return (
@@ -159,7 +153,7 @@ const WeeklySchedule = ({
                     <div
                       role="button"
                       tabIndex={0}
-                      onClick={() => handleEventClick(event)}
+                      onClick={() => onEventClick?.(event)}
                       className={`absolute left-1/2 -translate-x-1/2 w-11/12 p-2 rounded-lg shadow-sm border-1 flex flex-col items-center justify-center z-10 cursor-pointer gap-1 touch-manipulation select-none active:scale-[0.98] ${bgClass}`}
                       style={{
                         top: `${(eventStartTime.getMinutes() / 60) * heightInRem}rem`,
@@ -200,11 +194,6 @@ const WeeklySchedule = ({
           ))}
         </React.Fragment>
       ))}
-      <MateriaConsultasModal
-        isOpen={eventDialogOpen}
-        setIsOpen={setEventDialogOpen}
-        selectedEvent={selectedEvent}
-      />
     </div>
   );
 };

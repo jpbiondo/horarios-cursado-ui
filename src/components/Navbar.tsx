@@ -1,8 +1,7 @@
-import { CalendarDays, MessagesSquare } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { Link, NavLink } from "react-router";
 import logo from "../assets/logo.png";
 import { cn } from "@/lib/utils";
-import { CONSULTAS_HABILITADO } from "@/constants";
 
 interface NavbarProps {
   rightContent?: React.ReactNode;
@@ -74,13 +73,6 @@ export default function Navbar({ rightContent }: NavbarProps) {
           </Link>
           <nav aria-label="Secciones" className="flex items-center gap-1">
             <NavItem to="/" label="Horarios" icon={CalendarDays} end />
-            <NavItem
-              to="/consultas"
-              label="Consultas"
-              icon={MessagesSquare}
-              disabled={!CONSULTAS_HABILITADO}
-              disabledReason="Todavía no disponible"
-            />
           </nav>
         </div>
 

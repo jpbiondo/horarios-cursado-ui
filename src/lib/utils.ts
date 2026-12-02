@@ -11,7 +11,6 @@ import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { Consulta } from "@/types/Consulta";
 import { EVENT_COLOR_PALETTE } from "./eventColors";
 
 export const getHours = ({
@@ -109,37 +108,6 @@ export const parseCarreraMateriasToEvents = (
         comisionNombre: materia.comisionNombre,
       });
     }
-  }
-
-  return events;
-};
-
-export const getMateriaNombreFromEvent = (event: CalendarEvent) => {
-  return event.desc.split(" ").slice(0, -1).join(" ");
-};
-
-const getConsultaKey = (consulta: Consulta) => {
-  return `${consulta.materia}`;
-};
-
-export const parseConsultasToEvents = (consultas: Consulta[]) => {
-  const consultaKeys = consultas.map(getConsultaKey);
-  const colorMap = buildEventsColorMap(consultaKeys);
-  const events: CalendarEvent[] = [];
-
-  for (const consulta of consultas) {
-    const consultaKey = getConsultaKey(consulta);
-    const color = colorMap.get(consultaKey) ?? "blue";
-    events.push({
-      title: `${consulta.materia}`,
-      desc: `${consulta.profesor.nombre}`,
-      startHour: consulta.horaDesde,
-      endHour: consulta.horaHasta ?? "",
-      day: getAbreviacionDia(consulta.dia),
-      color,
-      note: (consulta.nota ?? "") + " " + (consulta.zoomUrl ?? ""),
-      contact: consulta.profesor.email,
-    });
   }
 
   return events;
