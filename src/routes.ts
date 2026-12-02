@@ -1,7 +1,6 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, redirect } from "react-router";
 import ScheduleEstudiante from "./ScheduleEstudiante";
 import Layout from "./Layout";
-import ScheduleConsultas from "./ScheduleConsultas";
 
 export const router = createBrowserRouter([
   {
@@ -9,8 +8,9 @@ export const router = createBrowserRouter([
     Component: Layout,
     children: [
       { index: true, Component: ScheduleEstudiante },
-      { path: "consultas", Component: ScheduleConsultas },
-      { path: "consultas/:modo/:nombre", Component: ScheduleConsultas },
+      // Consultas ya no existe. Los links viejos (/consultas/...) y cualquier
+      // otra ruta desconocida llevan al horario en vez de a una pantalla de error.
+      { path: "*", loader: () => redirect("/") },
     ],
   },
 ]);

@@ -6,8 +6,15 @@ declare interface CalendarEvent {
   day: string;
   color: string;
   comisionNombre?: string;
-  note?: string;
-  contact?: string;
+  /** Nombre completo, sin la comisión. Identifica a la materia en el perfil. */
+  materiaNombre: string;
+  /** Lo que se muestra cuando el bloque es angosto y en la imagen exportada. */
+  shortTitle: string;
+  /**
+   * El usuario eligió el nombre corto: entonces se usa en todos lados, no
+   * sólo donde no entra el completo.
+   */
+  customShortTitle?: boolean;
 }
 
 declare interface Subject {

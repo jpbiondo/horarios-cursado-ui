@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { supabase } from "../lib/supabase";
 import type { ComisionFindAllDTO } from "../types/ComisionFindAllDTO";
 
@@ -7,7 +7,7 @@ export const useComisiones = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchComisiones = async (planId: number) => {
+  const fetchComisiones = useCallback(async (planId: number) => {
     setLoading(true);
     setError(null);
     try {
@@ -27,7 +27,7 @@ export const useComisiones = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   return { comisiones, fetchComisiones, loading, error };
 };

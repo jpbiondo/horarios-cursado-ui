@@ -161,3 +161,115 @@ describe("useProfiles: persistencia", () => {
     expect(result.current.materiasSeleccionadas).toHaveLength(1);
   });
 });
+
+describe("useProfiles: gestionar perfiles", () => {
+  it("mueve un perfil sin cambiar el activo", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() => {
+      result.current.createProfile();
+    });
+    act(() => {
+      result.current.createProfile();
+    });
+    const [a, b, c] = result.current.profiles.map((p) => p.id);
+    const active = result.current.activeProfile?.id;
+
+    act(() => result.current.moveProfile(c, 0));
+
+    expect(result.current.profiles.map((p) => p.id)).toEqual([c, a, b]);
+    expect(result.current.activeProfile?.id).toBe(active);
+  });
+
+  it("restaurar devuelve el perfil eliminado a su lugar, una sola vez", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() => {
+      result.current.createProfile();
+    });
+    act(() => {
+      result.current.createProfile();
+    });
+    const middle = result.current.profiles[1];
+
+    act(() => result.current.deleteProfile(middle.id));
+    expect(result.current.profiles).toHaveLength(2);
+
+    act(() => result.current.restoreProfile(middle, 1));
+    act(() => result.current.restoreProfile(middle, 1));
+
+    expect(result.current.profiles.map((p) => p.id)[1]).toBe(middle.id);
+    expect(result.current.profiles).toHaveLength(3);
+  });
+});
+
+describe("useProfiles: configuración de materias", () => {
+  it("guarda overrides en el perfil activo y los persiste", () => {
+    const { result, unmount } = renderHook(() => useProfiles());
+    act(() => result.current.pushToMateriasSeleccionadas(materia("Análisis")));
+    act(() =>
+      result.current.setMateriaOverride("Análisis", {
+        color: "rose",
+        nombreCorto: "AM",
+      }),
+    );
+    expect(result.current.overrides).toEqual({
+      Análisis: { color: "rose", nombreCorto: "AM" },
+    });
+    unmount();
+
+    const { result: again } = renderHook(() => useProfiles());
+    expect(again.current.overrides.Análisis.color).toBe("rose");
+  });
+
+  it("volver un campo a automático lo saca del override", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() =>
+      result.current.setMateriaOverride("Análisis", { nombreCorto: "AM" }),
+    );
+    act(() =>
+      result.current.setMateriaOverride("Análisis", { nombreCorto: "" }),
+    );
+    expect(result.current.overrides).toEqual({});
+  });
+
+  it("no mezcla overrides entre perfiles", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() =>
+      result.current.setMateriaOverride("Análisis", { color: "green" }),
+    );
+    act(() => {
+      result.current.createProfile();
+    });
+    expect(result.current.overrides).toEqual({});
+  });
+
+  it("deshacer después de otros cambios no los pisa", () => {
+    const { result } = renderHook(() => useProfiles());
+    const a = materia("A");
+    const b = materia("B");
+    act(() => result.current.pushToMateriasSeleccionadas(a));
+    const undo = result.current.pushToMateriasSeleccionadas;
+    act(() => result.current.popFromMateriasSeleccionadas(a));
+    act(() => result.current.pushToMateriasSeleccionadas(b));
+    // El callback viejo, como el que guarda un toast.
+    act(() => undo(a));
+    expect(
+      result.current.materiasSeleccionadas.map((m) => m.materiaNombre),
+    ).toEqual(["B", "A"]);
+  });
+});
+
+describe("useProfiles: replaceMateria", () => {
+  it("reemplaza en el mismo lugar y mueve el override si cambió el nombre", () => {
+    const { result } = renderHook(() => useProfiles());
+    const a = materia("A");
+    const b = materia("B");
+    act(() => result.current.pushManyToMateriasSeleccionadas([a, b]));
+    act(() => result.current.setMateriaOverride("A", { color: "rose" }));
+
+    const a2 = { ...a, materiaNombre: "A bis" };
+    act(() => result.current.replaceMateria(a, a2));
+
+    expect(result.current.materiasSeleccionadas).toEqual([a2, b]);
+    expect(result.current.overrides).toEqual({ "A bis": { color: "rose" } });
+  });
+});

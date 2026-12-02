@@ -1,210 +1,277 @@
-import { format } from "date-fns";
-import { CalendarSearch } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
-import { DAY_HOURS, WEEKDAYS } from "../constants";
+import { WEEKDAYS } from "../constants";
+import { cn } from "../lib/utils";
+import { getEventRing, getEventSurface } from "../lib/eventColors";
 import {
-  getDifferenceInHours,
-  getHours,
-  parseCarreraMateriasToEvents,
-  parseTime,
-} from "../lib/utils";
-import { getEventSurface } from "../lib/eventColors";
-import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
-import { Badge } from "./ui/badge";
-import { MateriaConsultasModal } from "./MateriaConsultasModal";
+  assignLanes,
+  capitalize,
+  formatHora,
+  formatHour,
+  getTodayIndex,
+  HourRange,
+  toMinutes,
+} from "../lib/schedule";
 
-const todayIndex = (() => {
-  const jsDay = new Date().getDay(); // 0–6, Sun–Sat
-  return (jsDay + 6) % 7; // shift so Monday=0
-})();
+/** Por debajo de esta duración el bloque no tiene alto para dos líneas. */
+const COMPACT_BLOCK_MINUTES = 75;
+
+const nowInMinutes = () => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+};
 
 interface WeeklyScheduleProps {
-  selectedMaterias?: MateriaByComisionDTO[];
+  events: CalendarEvent[];
+  range: HourRange;
   containerRef?: React.Ref<HTMLDivElement>;
   hideCurrentTimeIndicator?: boolean;
   hideTodayHighlight?: boolean;
-  startHourOverride?: number;
-  offsetHourOverride?: number;
-  heightInRem?: number;
+  /**
+   * Alto fijo por hora. Sin él la grilla ocupa el alto disponible (con un
+   * mínimo de 4rem por hora); el export lo fija para que la imagen no dependa
+   * del tamaño de la ventana.
+   */
+  hourHeightRem?: number;
+  /** Usar el nombre corto en todos los bloques (la imagen exportada). */
+  preferShortNames?: boolean;
+  /** Materia cuya configuración está abierta: su bloque lleva un anillo. */
+  highlightedMateria?: string | null;
+  onEventClick?: (event: CalendarEvent, element: HTMLElement) => void;
+  className?: string;
 }
+
 const WeeklySchedule = ({
-  selectedMaterias,
+  events,
+  range,
   containerRef,
   hideCurrentTimeIndicator,
   hideTodayHighlight,
-  startHourOverride,
-  offsetHourOverride,
-  heightInRem = 2.5,
+  hourHeightRem,
+  preferShortNames,
+  highlightedMateria,
+  onEventClick,
+  className,
 }: WeeklyScheduleProps) => {
-  const [currentTime, setCurrentTime] = useState(format(new Date(), "HH:mm"));
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent>();
-  const [eventDialogOpen, setEventDialogOpen] = useState<boolean>(false);
-  const calendarEvents = useMemo(
-    () => parseCarreraMateriasToEvents(selectedMaterias || []),
-    [selectedMaterias],
-  );
-  const eventsByDayAndHour = useMemo(() => {
-    const map = new Map<string, typeof calendarEvents>();
-    for (const event of calendarEvents) {
-      const hourKey = format(parseTime(event.startHour), "HH");
-      const key = `${event.day}-${hourKey}`;
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(event);
-    }
-    return map;
-  }, [calendarEvents]);
-
-  const currentTimeDate = parseTime(currentTime);
-  const currentHour = format(currentTimeDate, "HH");
-  const currentMinutePercent =
-    (Number(format(currentTimeDate, "mm")) / 60) * 100;
-
-  const effectiveStartHour = startHourOverride ?? 8;
-  const effectiveOffsetHour =
-    offsetHourOverride ?? DAY_HOURS - effectiveStartHour + 1;
-  const hours = useMemo(
-    () =>
-      getHours({ startHour: effectiveStartHour, offset: effectiveOffsetHour }),
-    [effectiveStartHour, effectiveOffsetHour],
-  );
+  const [now, setNow] = useState(nowInMinutes);
+  const todayIndex = hideTodayHighlight ? -1 : getTodayIndex();
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTime(format(new Date(), "HH:mm"));
-    }, 60000);
-
+    if (hideCurrentTimeIndicator) return;
+    const interval = setInterval(() => setNow(nowInMinutes()), 60_000);
     return () => clearInterval(interval);
-  }, []);
+  }, [hideCurrentTimeIndicator]);
 
-  const isEmpty = !selectedMaterias?.length && !hideCurrentTimeIndicator;
+  const rangeStart = range.start * 60;
+  const totalMinutes = Math.max(60, (range.end - range.start) * 60);
+  const hours = useMemo(
+    () =>
+      Array.from(
+        { length: range.end - range.start },
+        (_, i) => range.start + i,
+      ),
+    [range.start, range.end],
+  );
 
-  const handleEventClick = (event: CalendarEvent) => {
-    setSelectedEvent(event);
-    setEventDialogOpen(true);
-  };
+  const toPercent = (minutes: number) =>
+    ((minutes - rangeStart) / totalMinutes) * 100;
 
-  if (isEmpty) {
-    return (
-      <div
-        ref={containerRef}
-        className="flex h-full min-w-full flex-col items-center justify-center gap-3 border border-dashed border-border bg-muted/20 py-16"
-      >
-        <CalendarSearch className="size-12 text-muted-foreground" />
-        <div className="space-y-1 text-center">
-          <p className="font-medium text-foreground">
-            No hay materias seleccionadas
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Busca materias en el panel lateral para añadirlas al calendario
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const event of events) {
+      if (!map.has(event.day)) map.set(event.day, []);
+      map.get(event.day)!.push(event);
+    }
+    return map;
+  }, [events]);
+
+  const columns = `3.25rem repeat(${WEEKDAYS.length}, minmax(0, 1fr))`;
+  const bodyStyle: React.CSSProperties = hourHeightRem
+    ? { height: `${hours.length * hourHeightRem}rem` }
+    : { minHeight: `${hours.length * 4}rem` };
+  const showNow =
+    !hideCurrentTimeIndicator &&
+    todayIndex >= 0 &&
+    todayIndex < WEEKDAYS.length &&
+    now >= rangeStart &&
+    now <= rangeStart + totalMinutes;
 
   return (
     <div
       ref={containerRef}
-      className="min-w-full relative grid grid-cols-[repeat(7,minmax(120px,1fr))] border border-b-0 border-border"
+      className={cn("flex min-w-0 flex-col", !hourHeightRem && "h-full", className)}
     >
-      {/* Table Header */}
-      <div className="border-r sticky top-0 z-30 border-border p-2 text-center font-medium bg-secondary">
-        Hora
+      {/* Encabezados de día: orientan, no son contenido, así que retroceden. */}
+      <div
+        className="grid shrink-0 gap-x-2 pb-2"
+        style={{ gridTemplateColumns: columns }}
+      >
+        <span />
+        {WEEKDAYS.map((day, index) => {
+          const isToday = index === todayIndex;
+          return (
+            <span
+              key={day}
+              className={cn(
+                "w-fit rounded-md px-2.5 py-1 text-[13px] font-semibold",
+                isToday
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground",
+              )}
+            >
+              {capitalize(day)}
+              {isToday && <span className="font-medium"> · hoy</span>}
+            </span>
+          );
+        })}
       </div>
-      {WEEKDAYS.map((day, index) => (
-        <div
-          key={day}
-          className={`bg-secondary border-r sticky top-0 z-30 ${index === WEEKDAYS.length - 1 && "border-r-0"} border-border p-2 text-center font-medium transition-colors ${
-            !hideTodayHighlight && index === todayIndex ? "text-red-600" : ""
-          }`}
-        >
-          {day}
-        </div>
-      ))}
 
-      {/* Table Body */}
-      {hours.map((hour) => (
-        <React.Fragment key={hour}>
-          {/* Hour column */}
-          <div className="border-r border-b border-border text-center bg-base-100 flex items-center justify-center font-semibold text-primary/80 text-base">
-            {hour}
-          </div>
-          {/* Day columns */}
-          {WEEKDAYS.map((day, index) => (
+      <div
+        // Con alto fijo (export) no puede ser flex-1: la base 0 del flex le
+        // gana a la altura y la grilla colapsa.
+        className={cn(
+          "relative grid gap-x-2 py-2",
+          hourHeightRem ? "shrink-0" : "flex-1",
+        )}
+        style={{ gridTemplateColumns: columns, ...bodyStyle }}
+      >
+        {/* Columna de horas */}
+        <div className="relative" aria-hidden="true">
+          {[...hours, range.end].map((hour) => (
+            <span
+              key={hour}
+              className="absolute right-0 -translate-y-1/2 text-xs font-medium tabular-nums text-muted-foreground"
+              style={{ top: `${toPercent(hour * 60)}%` }}
+            >
+              {formatHour(hour)}
+            </span>
+          ))}
+        </div>
+
+        {WEEKDAYS.map((day, index) => {
+          const dayEvents = eventsByDay.get(day) ?? [];
+          const lanes = assignLanes(
+            dayEvents.map((event) => ({
+              start: toMinutes(event.startHour),
+              end: toMinutes(event.endHour),
+            })),
+          );
+          const isToday = index === todayIndex;
+
+          return (
             <div
-              key={day + hour}
-              className={`relative border-r ${index === WEEKDAYS.length - 1 && "border-r-0"} border-b border-border ${
-                !hideTodayHighlight && todayIndex === index
-                  ? "bg-base-200/30"
-                  : "bg-base-100"
-              }`}
+              key={day}
+              role="group"
+              aria-label={capitalize(day)}
+              className={cn("relative rounded-lg", isToday && "bg-muted/70")}
               style={{
-                height: `${heightInRem}rem`,
+                // Una línea por hora, sin un div por celda.
+                backgroundImage:
+                  "linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
+                backgroundSize: `100% ${100 / hours.length}%`,
               }}
             >
-              {/* Render event if it starts at this hour */}
-              {(() => {
-                const hourKey = hour.split(":")[0];
-                const cellEvents =
-                  eventsByDayAndHour.get(`${day}-${hourKey}`) ?? [];
-                return cellEvents.map((event) => {
-                  const eventStartTime = parseTime(event.startHour);
-                  const durationInHours = getDifferenceInHours(
-                    event.startHour,
-                    event.endHour,
-                  );
-
-                  const bgClass = getEventSurface(event.color);
-                  return (
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleEventClick(event)}
-                      className={`absolute left-1/2 -translate-x-1/2 w-11/12 p-2 rounded-lg shadow-sm border-1 flex flex-col items-center justify-center z-10 cursor-pointer gap-1 touch-manipulation select-none active:scale-[0.98] ${bgClass}`}
-                      style={{
-                        top: `${(eventStartTime.getMinutes() / 60) * heightInRem}rem`,
-                        height: `${durationInHours * heightInRem}rem`,
-                      }}
-                    >
-                      <span className="text-center text-sm font-semibold leading-snug tracking-[-0.011em] line-clamp-2">
-                        {event.title}
-                      </span>
-                      <span className="text-xs font-medium tabular-nums tracking-wide opacity-70">{`${event.startHour}-${event.endHour}`}</span>
-                    </div>
-                  );
-                });
-              })()}
-
-              {/* CURRENT TIME INDICATOR */}
-              {!hideCurrentTimeIndicator &&
-                currentHour === hour.split(":")[0] && (
-                  <div
-                    className="absolute left-0 w-full h-[2px] bg-destructive/60 flex justify-start items-center z-20"
-                    style={{
-                      top: `${currentMinutePercent}%`,
-                    }}
-                  >
-                    {index === 0 && (
-                      <div className="flex">
-                        <Badge
-                          variant="destructive"
-                          className="!bg-destructive/90"
-                        >
-                          {currentTime}
-                        </Badge>
-                      </div>
+              {dayEvents.map((event, i) => {
+                const start = toMinutes(event.startHour);
+                const end = toMinutes(event.endHour);
+                const { lane, lanes: laneCount } = lanes[i];
+                const compact = end - start < COMPACT_BLOCK_MINUTES;
+                // Dos clases que se pisan comparten la columna: no entra el
+                // nombre completo ni la hora al lado.
+                const narrow = laneCount > 1;
+                const name =
+                  event.customShortTitle || preferShortNames || compact || narrow
+                    ? event.shortTitle || event.materiaNombre
+                    : event.materiaNombre;
+                const style: React.CSSProperties = {
+                  top: `calc(${toPercent(start)}% + 2px)`,
+                  height: `calc(${((end - start) / totalMinutes) * 100}% - 4px)`,
+                  left: `calc(${(lane / laneCount) * 100}% + 3px)`,
+                  width: `calc(${100 / laneCount}% - 6px)`,
+                };
+                // Cada parte sin cortar: si no entra, baja la comisión entera.
+                const time = (
+                  <span
+                    className={cn(
+                      "text-xs font-medium tabular-nums opacity-75",
+                      narrow && "w-full truncate",
                     )}
-                  </div>
-                )}
+                  >
+                    <span className="whitespace-nowrap">
+                      {event.startHour} – {formatHora(event.endHour)}
+                    </span>
+                    {event.comisionNombre && !narrow && (
+                      <>
+                        {" · "}
+                        <span className="whitespace-nowrap">
+                          {event.comisionNombre}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                );
+
+                const highlighted =
+                  highlightedMateria != null &&
+                  highlightedMateria === event.materiaNombre;
+
+                return (
+                  <button
+                    type="button"
+                    key={`${event.materiaNombre}-${event.comisionNombre}-${event.startHour}-${i}`}
+                    data-materia-anchor={event.materiaNombre}
+                    aria-haspopup="dialog"
+                    onClick={(e) => onEventClick?.(event, e.currentTarget)}
+                    aria-label={`${event.materiaNombre}, ${event.comisionNombre ?? ""}, ${capitalize(day)} de ${event.startHour} a ${formatHora(event.endHour)}`}
+                    className={cn(
+                      "absolute z-10 flex select-none flex-col items-start justify-center overflow-hidden rounded-lg border text-left touch-manipulation outline-none",
+                      "transition-[box-shadow,transform] duration-150 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
+                      "focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      compact ? "justify-center px-2.5 py-1" : "gap-1 px-3 py-2",
+                      getEventSurface(event.color),
+                      highlighted &&
+                        cn(
+                          "ring-2 ring-offset-2 ring-offset-background",
+                          getEventRing(event.color),
+                        ),
+                    )}
+                    style={style}
+                  >
+                    {compact ? (
+                      <span className="flex w-full min-w-0 items-baseline gap-1.5">
+                        <span className="truncate text-[13px] font-semibold leading-snug tracking-[-0.011em]">
+                          {name}
+                        </span>
+                        {!narrow && (
+                          <span className="shrink-0 text-xs font-medium tabular-nums opacity-75">
+                            {event.startHour}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-sm font-semibold leading-snug tracking-[-0.011em] line-clamp-3">
+                          {name}
+                        </span>
+                        {time}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+
+              {showNow && isToday && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 z-30 border-t-2 border-destructive"
+                  style={{ top: `${toPercent(now)}%` }}
+                >
+                  <span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-destructive" />
+                </div>
+              )}
             </div>
-          ))}
-        </React.Fragment>
-      ))}
-      <MateriaConsultasModal
-        isOpen={eventDialogOpen}
-        setIsOpen={setEventDialogOpen}
-        selectedEvent={selectedEvent}
-      />
+          );
+        })}
+      </div>
     </div>
   );
 };

@@ -16,7 +16,8 @@ export default function Layout() {
       >
         <TooltipProvider>
           <Outlet />
-          <Toaster />
+          {/* En el teléfono, arriba de la barra inferior de acciones. */}
+          <Toaster mobileOffset={{ bottom: 88 }} />
         </TooltipProvider>
       </ThemeProvider>
     </StrictMode>

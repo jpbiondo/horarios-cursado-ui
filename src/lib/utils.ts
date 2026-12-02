@@ -1,18 +1,17 @@
 import {
   differenceInMinutes,
-  format,
   isBefore,
   max,
   min,
   parse,
 } from "date-fns";
-import { DAY_HOURS, SEMESTER_END } from "../constants";
+import { DAY_HOURS } from "../constants";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { Consulta } from "@/types/Consulta";
 import { EVENT_COLOR_PALETTE } from "./eventColors";
+import type { MateriaOverride } from "../types/Profile";
 
 export const getHours = ({
   startHour,
@@ -78,6 +77,22 @@ export const buildMateriaColorMap = (
   materias: MateriaByComisionDTO[],
 ): Map<string, string> => buildEventsColorMap(materias.map(getMateriaKey));
 
+/**
+ * Color de cada materia (por nombre). El automático se reparte como siempre,
+ * alfabéticamente sobre todas las materias, y el elegido pisa sólo el de esa
+ * materia: elegir un color nunca cambia el de las demás.
+ */
+export const resolveMateriaColors = (
+  materias: MateriaByComisionDTO[],
+  overrides: Record<string, MateriaOverride> = {},
+): Map<string, string> => {
+  const map = buildEventsColorMap(materias.map((m) => m.materiaNombre));
+  for (const [nombre, override] of Object.entries(overrides)) {
+    if (override.color && map.has(nombre)) map.set(nombre, override.color);
+  }
+  return map;
+};
+
 export const getMateriaColor = (
   materias: MateriaByComisionDTO[],
   materiaNombre: string,
@@ -89,57 +104,40 @@ export const getMateriaColor = (
   return colorMap.get(key) ?? "blue";
 };
 
+/** Nombre corto: el elegido, si no la abreviatura de la base, si no el nombre. */
+export const getNombreCorto = (
+  materia: MateriaByComisionDTO,
+  override?: MateriaOverride,
+) =>
+  override?.nombreCorto ||
+  materia.materiaNombreAbrev ||
+  materia.materiaNombre;
+
 export const parseCarreraMateriasToEvents = (
   carreraMaterias: MateriaByComisionDTO[],
+  overrides: Record<string, MateriaOverride> = {},
 ) => {
-  const colorMap = buildMateriaColorMap(carreraMaterias);
+  const colorMap = resolveMateriaColors(carreraMaterias, overrides);
   const events: CalendarEvent[] = [];
 
   for (const materia of carreraMaterias) {
-    const materiaKey = getMateriaKey(materia);
-    const color = colorMap.get(materiaKey) ?? "blue";
+    const override = overrides[materia.materiaNombre];
+    const color = colorMap.get(materia.materiaNombre) ?? "blue";
+    const shortTitle = getNombreCorto(materia, override);
     for (const horario of materia.horarios) {
       events.push({
-        title: `${materia.materiaNombreAbrev ? materia.materiaNombreAbrev : materia.materiaNombre} ${materia.comisionNombre}`,
-        desc: `${materia.materiaNombre} ${materia.comisionNombre}`,
+        title: `${shortTitle} ${materia.comisionNombre}`.trim(),
+        desc: `${materia.materiaNombre} ${materia.comisionNombre}`.trim(),
         startHour: horario.horaDesde.substring(0, 5),
         endHour: horario.horaHasta.substring(0, 5),
         day: getAbreviacionDia(horario.dia),
         color,
         comisionNombre: materia.comisionNombre,
+        materiaNombre: materia.materiaNombre,
+        shortTitle,
+        customShortTitle: Boolean(override?.nombreCorto),
       });
     }
-  }
-
-  return events;
-};
-
-export const getMateriaNombreFromEvent = (event: CalendarEvent) => {
-  return event.desc.split(" ").slice(0, -1).join(" ");
-};
-
-const getConsultaKey = (consulta: Consulta) => {
-  return `${consulta.materia}`;
-};
-
-export const parseConsultasToEvents = (consultas: Consulta[]) => {
-  const consultaKeys = consultas.map(getConsultaKey);
-  const colorMap = buildEventsColorMap(consultaKeys);
-  const events: CalendarEvent[] = [];
-
-  for (const consulta of consultas) {
-    const consultaKey = getConsultaKey(consulta);
-    const color = colorMap.get(consultaKey) ?? "blue";
-    events.push({
-      title: `${consulta.materia}`,
-      desc: `${consulta.profesor.nombre}`,
-      startHour: consulta.horaDesde,
-      endHour: consulta.horaHasta ?? "",
-      day: getAbreviacionDia(consulta.dia),
-      color,
-      note: (consulta.nota ?? "") + " " + (consulta.zoomUrl ?? ""),
-      contact: consulta.profesor.email,
-    });
   }
 
   return events;
@@ -149,17 +147,28 @@ export const getAbreviacionDia = (dia: string): string => {
   return dia.toLowerCase().slice(0, 3);
 };
 
-// A genuine show of love of the craft
-// Or just a shattering soul. Who cares anyway
-export const haySuperposicionHorarios = (
+/** Más que esto ya no se puede cursar: es la tolerancia que usa la facultad. */
+export const SUPERPOSICION_TOLERADA_MINUTOS = 45;
+
+export interface Superposicion {
+  /** La materia ya elegida con la que choca. */
+  materia: MateriaByComisionDTO;
+  /** Minutos que se pisan en el peor de los horarios. */
+  minutos: number;
+}
+
+/**
+ * La peor superposición de `nuevaMateria` con las ya elegidas, o `null` si
+ * ninguna pasa de la tolerancia. Revisa todos los horarios: un choque chico en
+ * un día no tapa uno grande en otro.
+ */
+export const getSuperposicion = (
   nuevaMateria: MateriaByComisionDTO,
   materiasSeleccionadas: MateriaByComisionDTO[],
-) => {
-  if (materiasSeleccionadas.length === 0) return false;
+): Superposicion | null => {
+  let peor: Superposicion | null = null;
 
-  const horariosNuevos = nuevaMateria.horarios;
-
-  for (const horarioNuevo of horariosNuevos) {
+  for (const horarioNuevo of nuevaMateria.horarios) {
     const horaDesdeHNuevo = parseTime(horarioNuevo.horaDesde);
     const horaHastaHNuevo = parseTime(horarioNuevo.horaHasta);
 
@@ -174,17 +183,29 @@ export const haySuperposicionHorarios = (
           isBefore(horaDesdeHMat, horaHastaHNuevo) &&
           isBefore(horaDesdeHNuevo, horaHastaHMat)
         ) {
-          const superposicionMins = differenceInMinutes(
+          const minutos = differenceInMinutes(
             min([horaHastaHMat, horaHastaHNuevo]),
             max([horaDesdeHMat, horaDesdeHNuevo]),
           );
-          return superposicionMins > 45;
+          if (
+            minutos > SUPERPOSICION_TOLERADA_MINUTOS &&
+            (!peor || minutos > peor.minutos)
+          ) {
+            peor = { materia, minutos };
+          }
         }
       }
     }
   }
-  return false;
+  return peor;
 };
+
+// A genuine show of love of the craft
+// Or just a shattering soul. Who cares anyway
+export const haySuperposicionHorarios = (
+  nuevaMateria: MateriaByComisionDTO,
+  materiasSeleccionadas: MateriaByComisionDTO[],
+) => getSuperposicion(nuevaMateria, materiasSeleccionadas) !== null;
 
 // Function to format time from HH:MM:SS to HH:MM
 export const formatTime = (time: string): string => {
@@ -194,109 +215,6 @@ export const formatTime = (time: string): string => {
   return time;
 };
 
-// Function to create compact schedule string
-export const formatCompactSchedule = (horarios: any[]): string => {
-  return horarios
-    .map((horario) => {
-      const day = getAbreviacionDia(horario.dia);
-      const startTime = formatTime(horario.horaDesde);
-      const endTime = formatTime(horario.horaHasta);
-      return `${day} ${startTime}-${endTime}`;
-    })
-    .join("; ");
-};
-
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
-
-const getDiaSemanaIndex = (dia: string): number => {
-  switch (dia) {
-    case "Lunes":
-      return 1;
-    case "Martes":
-      return 2;
-    case "Miércoles":
-      return 3;
-    case "Jueves":
-      return 4;
-    case "Viernes":
-      return 5;
-    case "Sábado":
-      return 6;
-    case "Domingo":
-      return 0;
-    default:
-      return 1;
-  }
-};
-
-const getFirstOccurrenceOnOrAfter = (
-  semesterStart: Date,
-  targetWeekday: number,
-): Date => {
-  const date = new Date(semesterStart.getTime());
-  const diff = (targetWeekday - date.getDay() + 7) % 7;
-  date.setDate(date.getDate() + diff);
-  return date;
-};
-
-const formatIcsDate = (d: Date): string => {
-  return format(d, "yyyyMMdd'T'HHmmss");
-};
-
-export const buildIcsFromMaterias = (
-  materias: MateriaByComisionDTO[],
-  semesterStart: Date,
-): string => {
-  if (!materias.length) {
-    return "";
-  }
-
-  const lines: string[] = [];
-  lines.push("BEGIN:VCALENDAR");
-  lines.push("VERSION:2.0");
-  lines.push("PRODID:-//horarios-calendario-ui//UTN Calendar//ES");
-
-  const dtStamp = formatIcsDate(new Date());
-  const until = format(SEMESTER_END, "yyyyMMdd'T'HHmmss'Z'");
-
-  materias.forEach((materia, materiaIndex) => {
-    materia.horarios.forEach((horario, horarioIndex) => {
-      const weekday = getDiaSemanaIndex(horario.dia);
-      const firstDate = getFirstOccurrenceOnOrAfter(semesterStart, weekday);
-
-      const [startHourStr, startMinuteStr] = formatTime(
-        horario.horaDesde,
-      ).split(":");
-      const [endHourStr, endMinuteStr] = formatTime(horario.horaHasta).split(
-        ":",
-      );
-
-      const startDate = new Date(firstDate.getTime());
-      startDate.setHours(Number(startHourStr), Number(startMinuteStr), 0, 0);
-
-      const endDate = new Date(firstDate.getTime());
-      endDate.setHours(Number(endHourStr), Number(endMinuteStr), 0, 0);
-
-      const dtStart = formatIcsDate(startDate);
-      const dtEnd = formatIcsDate(endDate);
-
-      const uid = `materia-${materiaIndex}-${horarioIndex}@horarios-calendario-ui`;
-      const summary = `${materia.materiaNombre} ${materia.comisionNombre}`;
-
-      lines.push("BEGIN:VEVENT");
-      lines.push(`UID:${uid}`);
-      lines.push(`DTSTAMP:${dtStamp}Z`);
-      lines.push(`DTSTART:${dtStart}`);
-      lines.push(`DTEND:${dtEnd}`);
-      lines.push(`RRULE:FREQ=WEEKLY;UNTIL=${until}`);
-      lines.push(`SUMMARY:${summary}`);
-      lines.push("END:VEVENT");
-    });
-  });
-
-  lines.push("END:VCALENDAR");
-
-  return lines.join("\r\n");
-};

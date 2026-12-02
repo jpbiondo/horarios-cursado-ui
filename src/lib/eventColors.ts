@@ -53,6 +53,51 @@ export const EVENT_ACCENT_CLASSES: Record<string, string> = {
   emerald: "border-l-4 border-l-emerald-500",
 };
 
+/**
+ * Muestra sólida del color: el cuadradito de la lista de materias y los
+ * círculos del selector de color.
+ */
+export const EVENT_SWATCH_CLASSES: Record<string, string> = {
+  blue: "bg-blue-500",
+  red: "bg-red-500",
+  green: "bg-green-500",
+  orange: "bg-orange-500",
+  purple: "bg-purple-500",
+  cyan: "bg-cyan-500",
+  amber: "bg-amber-500",
+  rose: "bg-rose-500",
+  indigo: "bg-indigo-500",
+  emerald: "bg-emerald-500",
+};
+
+/** Anillo de selección/realce alrededor de un bloque, en el color de la materia. */
+export const EVENT_RING_CLASSES: Record<string, string> = {
+  blue: "ring-blue-500",
+  red: "ring-red-500",
+  green: "ring-green-500",
+  orange: "ring-orange-500",
+  purple: "ring-purple-500",
+  cyan: "ring-cyan-500",
+  amber: "ring-amber-500",
+  rose: "ring-rose-500",
+  indigo: "ring-indigo-500",
+  emerald: "ring-emerald-500",
+};
+
+/** Nombre legible de cada color, para el `aria-label` del selector. */
+export const EVENT_COLOR_LABELS: Record<EventColor, string> = {
+  blue: "Azul",
+  red: "Rojo",
+  green: "Verde",
+  orange: "Naranja",
+  purple: "Violeta",
+  cyan: "Cian",
+  amber: "Ámbar",
+  rose: "Rosa",
+  indigo: "Índigo",
+  emerald: "Esmeralda",
+};
+
 export const NEUTRAL_EVENT_SURFACE =
   "bg-neutral/20 border-neutral text-neutral-content";
 export const NEUTRAL_EVENT_ACCENT = "border-l-4 border-l-neutral-500";
@@ -62,3 +107,13 @@ export const getEventSurface = (color: string) =>
 
 export const getEventAccent = (color: string) =>
   EVENT_ACCENT_CLASSES[color] ?? NEUTRAL_EVENT_ACCENT;
+
+export const getEventSwatch = (color: string) =>
+  EVENT_SWATCH_CLASSES[color] ?? "bg-muted-foreground";
+
+export const getEventRing = (color: string) =>
+  EVENT_RING_CLASSES[color] ?? "ring-ring";
+
+export const isEventColor = (value: unknown): value is EventColor =>
+  typeof value === "string" &&
+  (EVENT_COLOR_PALETTE as readonly string[]).includes(value);

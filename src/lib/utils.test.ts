@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   haySuperposicionHorarios,
   parseCarreraMateriasToEvents,
-  buildIcsFromMaterias,
+  getNombreCorto,
+  resolveMateriaColors,
   getHours,
   getDifferenceInHours,
   formatTime,
@@ -181,74 +182,6 @@ describe("parseCarreraMateriasToEvents (scheduling)", () => {
   });
 });
 
-describe("buildIcsFromMaterias (export)", () => {
-  const semesterStart = new Date(2026, 0, 1);
-
-  it("returns empty string for empty materias", () => {
-    expect(buildIcsFromMaterias([], semesterStart)).toBe("");
-  });
-
-  it("produces valid ICS with VCALENDAR and VEVENT structure", () => {
-    const materia = createMateria("Física", "A", [
-      { dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    expect(ics).toContain("BEGIN:VCALENDAR");
-    expect(ics).toContain("END:VCALENDAR");
-    expect(ics).toContain("VERSION:2.0");
-    expect(ics).toContain("PRODID:-//horarios-calendario-ui");
-    expect(ics).toContain("BEGIN:VEVENT");
-    expect(ics).toContain("END:VEVENT");
-    expect(ics).toContain("SUMMARY:Física A");
-    expect(ics).toContain("RRULE:FREQ=WEEKLY");
-  });
-
-  it("includes correct DTSTART and DTEND for each event", () => {
-    const materia = createMateria("Matemática", "B", [
-      { dia: "Martes", horaDesde: "14:00", horaHasta: "16:30" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    expect(ics).toMatch(/DTSTART:\d{8}T\d{6}/);
-    expect(ics).toMatch(/DTEND:\d{8}T\d{6}/);
-  });
-
-  it("generates unique UIDs per horario", () => {
-    const materia = createMateria("Física", "A", [
-      { dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" },
-      { dia: "Miércoles", horaDesde: "08:00", horaHasta: "10:00" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    const uidMatches = ics.match(/UID:([^\r\n]+)/g);
-    expect(uidMatches).toHaveLength(2);
-    expect(uidMatches![0]).not.toBe(uidMatches![1]);
-  });
-
-  it("handles materia with HH:MM:SS format", () => {
-    const materia = createMateria("Física", "A", [
-      {
-        dia: "Lunes",
-        horaDesde: "08:30:00",
-        horaHasta: "10:45:00",
-      },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-    expect(ics).toContain("BEGIN:VEVENT");
-    expect(ics).toContain("SUMMARY:Física A");
-  });
-
-  it("includes UNTIL in RRULE with semester end", () => {
-    const materia = createMateria("Física", "A", [
-      { dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    expect(ics).toMatch(/RRULE:FREQ=WEEKLY;UNTIL=\d{8}T\d{6}Z/);
-  });
-});
-
 describe("getHours", () => {
   it("returns hours from startHour", () => {
     const hours = getHours({ startHour: 8 });
@@ -285,5 +218,46 @@ describe("formatTime", () => {
 
   it("returns as-is when already HH:MM", () => {
     expect(formatTime("08:30")).toBe("08:30");
+  });
+});
+
+describe("overrides de materia", () => {
+  const a: MateriaByComisionDTO = {
+    materiaNombre: "Álgebra",
+    materiaNombreAbrev: "ALG",
+    comisionNombre: "1K1",
+    horarios: [{ dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" }],
+  };
+  const b: MateriaByComisionDTO = {
+    materiaNombre: "Física I",
+    comisionNombre: "1K1",
+    horarios: [{ dia: "Martes", horaDesde: "08:00", horaHasta: "10:00" }],
+  };
+
+  it("usa el color elegido sin cambiar el de las demás", () => {
+    const antes = resolveMateriaColors([a, b]);
+    const colors = resolveMateriaColors([a, b], { "Física I": { color: "rose" } });
+    expect(colors.get("Física I")).toBe("rose");
+    expect(colors.get("Álgebra")).toBe(antes.get("Álgebra"));
+  });
+
+  it("conserva el color al cambiar de comisión", () => {
+    const antes = resolveMateriaColors([a, b]);
+    const despues = resolveMateriaColors([a, { ...b, comisionNombre: "1K2" }]);
+    expect(despues.get("Física I")).toBe(antes.get("Física I"));
+  });
+
+  it("aplica el nombre corto al armar los eventos", () => {
+    const events = parseCarreraMateriasToEvents([a], {
+      Álgebra: { nombreCorto: "Alg" },
+    });
+    expect(events[0].shortTitle).toBe("Alg");
+    expect(events[0].customShortTitle).toBe(true);
+    expect(events[0].materiaNombre).toBe("Álgebra");
+  });
+
+  it("sin nombre corto usa la abreviatura y después el nombre", () => {
+    expect(getNombreCorto(a)).toBe("ALG");
+    expect(getNombreCorto(b)).toBe("Física I");
   });
 });

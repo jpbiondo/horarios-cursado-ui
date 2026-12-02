@@ -5,14 +5,6 @@ export const WEEKDAYS = ["lun", "mar", "mié", "jue", "vie", "sáb"];
 export const DAY_HOURS = 24;
 
 /**
- * Rango de fechas usado únicamente para generar los eventos recurrentes del
- * export ICS. No afecta a los perfiles guardados.
- */
-const CURRENT_YEAR = new Date().getFullYear();
-export const SEMESTER_START = new Date(CURRENT_YEAR, 0, 1);
-export const SEMESTER_END = new Date(CURRENT_YEAR, 5, 26, 23, 59, 59);
-
-/**
  * ID de la fila de `semestre` que representa a las materias anuales. Estas
  * cursan todo el año, así que se incluyen en la búsqueda de cualquier
  * cuatrimestre.
@@ -26,11 +18,36 @@ export const DEFAULT_SEMESTRE_ID = 1;
  * Las filas de la tabla `semestre`, tal cual están en la base. Son fijas, así
  * que se declaran acá en vez de pedirlas por red en cada arranque. `nombre` es
  * el valor crudo de la columna.
+ *
+ * `inicio` y `fin` son aproximados del calendario académico y sólo se usan
+ * para que los eventos exportados se repitan entre esas fechas. Hay que
+ * revisarlos cada año; el usuario igual puede cambiarlos al exportar.
  */
 export const SEMESTRES: Semestre[] = [
-  { id: 1, nombre: "1", label: "1er semestre", short: "1S" },
-  { id: ANUAL_SEMESTRE_ID, nombre: "A", label: "Anual", short: "A" },
-  { id: 3, nombre: "2", label: "2do semestre", short: "2S" },
+  {
+    id: 1,
+    nombre: "1",
+    label: "1er semestre",
+    short: "1S",
+    inicio: { mes: 3, dia: 16 },
+    fin: { mes: 7, dia: 4 },
+  },
+  {
+    id: ANUAL_SEMESTRE_ID,
+    nombre: "A",
+    label: "Anual",
+    short: "A",
+    inicio: { mes: 3, dia: 16 },
+    fin: { mes: 11, dia: 28 },
+  },
+  {
+    id: 3,
+    nombre: "2",
+    label: "2do semestre",
+    short: "2S",
+    inicio: { mes: 8, dia: 10 },
+    fin: { mes: 11, dia: 28 },
+  },
 ];
 
 /**
@@ -51,9 +68,6 @@ export const SEMESTRES_SELECCIONABLES = SEMESTRES.filter(
  */
 export const SEMESTRE_FIJO_ID: number | null = 3;
 
-/**
- * La sección de consultas todavía no está disponible. En `false` el ítem sigue
- * visible en la navbar pero deshabilitado; la ruta se mantiene viva para que
- * los links ya compartidos no se rompan.
- */
-export const CONSULTAS_HABILITADO = false;
+
+/** Repositorio público del front; el menú de info enlaza acá. */
+export const REPO_URL = "https://github.com/jpbiondo/horarios-cursado-ui";
