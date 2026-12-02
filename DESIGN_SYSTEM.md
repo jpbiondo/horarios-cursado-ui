@@ -263,6 +263,27 @@ Al agregar algo a la navbar: medirlo a 375px, o mandarlo a la toolbar.
   `WeeklySchedule` (grilla, `lg+`) y `MobileDaySchedule` (un día a la vez,
   con la tira de días `DayStrip`).
 
+### Mobile (`< lg`)
+
+La pantalla es **el día**, no la semana: barra superior (logo + perfil), tira
+de días (`DayStrip`), la lista del día (`MobileDaySchedule`) y una barra
+inferior fija con Mis materias · **Agregar materias** · Exportar, en la zona
+del pulgar.
+
+- Todo lo que no es el día se abre como hoja inferior (`mobile/BottomSheet`):
+  título visible, cerrar de 44 px y las acciones al pie.
+- Objetivos táctiles de 44 px (más que los 36 de desktop).
+- Inputs con fuente de 16 px (`text-base`): con menos, iOS hace zoom al
+  enfocarlos.
+- Lo que tiene que quedar arriba del teclado (el pie de Agregar) sigue a
+  `visualViewport` con `useKeyboardInset`.
+- Entre clases dice "Sin clase · N min". Nunca "Recreo": no sabemos qué pasa
+  en ese intervalo.
+
+> **Ojo con `cn()`:** `twMerge` descarta `leading-*` si después viene un
+> tamaño de texto (`text-sm`, `text-[15px]`). En `cn(base, condicional)`,
+> poner el tamaño antes del interlineado.
+
 ---
 
 ## 7. Checklist
@@ -279,3 +300,4 @@ Antes de dar por terminado un cambio de UI:
 - [ ] ¿Ícono sin `aria-label`?
 - [ ] ¿Tres líneas del mismo tono en una tarjeta? → atenuar las secundarias.
 - [ ] ¿Horas sin `tabular-nums`?
+- [ ] Mobile: ¿áreas táctiles de menos de 44 px o inputs de menos de 16 px?

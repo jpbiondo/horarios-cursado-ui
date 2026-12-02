@@ -84,9 +84,11 @@ function ConfigBody({
         )}
       >
         <Title
+          // El tamaño va antes que `leading-snug`: si va después, twMerge
+          // descarta el interlineado.
           className={cn(
-            "font-semibold leading-snug tracking-[-0.011em] text-foreground",
             sheet ? "text-lg" : "text-[15px]",
+            "font-semibold leading-snug tracking-[-0.011em] text-foreground",
           )}
         >
           {materia.materiaNombre}

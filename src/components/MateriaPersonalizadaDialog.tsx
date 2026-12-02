@@ -554,7 +554,8 @@ export default function MateriaPersonalizadaDialog(
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
         <SheetContent
           side="bottom"
-          className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl p-0 [&>button:last-child]:hidden"
+          // Campos de 16 px: con menos, iOS hace zoom al enfocarlos.
+          className="max-h-[92dvh] gap-0 overflow-y-auto rounded-t-xl p-0 [&>button:last-child]:hidden [&_input]:text-base [&_select]:text-base"
         >
           {open && (
             <FormBody
