@@ -417,7 +417,9 @@ export default function AgregarMateriasPanel({
           </span>
         </button>
 
-        {anios.length > 0 && (
+        {/* Con texto escrito manda la búsqueda: los chips sólo ocuparían el
+            lugar de los resultados (a 1280×720 dejaban ver tres). */}
+        {!query.trim() && anios.length > 0 && (
           <ChipGroup label="Año">
             {anios.map((a) => (
               <Chip
@@ -435,7 +437,7 @@ export default function AgregarMateriasPanel({
           </ChipGroup>
         )}
 
-        {comisionesDelAnio.length > 0 && (
+        {!query.trim() && comisionesDelAnio.length > 0 && (
           <ChipGroup label="Comisión">
             <Chip
               pressed={!query && filtro !== null && "todas" in filtro}
