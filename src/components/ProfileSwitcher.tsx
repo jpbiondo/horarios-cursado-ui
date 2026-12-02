@@ -6,7 +6,6 @@ import {
   Plus,
   Settings,
   Trash2,
-  User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Profile } from "@/types/Profile";
@@ -92,23 +91,32 @@ export default function ProfileSwitcher({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="group min-w-0 gap-1.5 rounded-full px-3 touch-manipulation min-h-9 data-[state=open]:bg-accent"
-            aria-label="Cambiar perfil"
+          {/* Tarjeta y no botón ghost: es el contexto de todo lo que está
+              debajo (qué perfil y qué cuatrimestre se está viendo). */}
+          <button
+            type="button"
+            className="group flex w-full min-w-0 items-center gap-2.5 rounded-lg border border-border bg-background px-2.5 py-2 text-left outline-none touch-manipulation transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-accent motion-reduce:transition-none"
+            aria-label={`Perfil ${activeProfile?.name ?? ""}${semestreLabel ? `, ${semestreLabel}` : ""}. Cambiar perfil`}
           >
-            <User className="size-4 shrink-0" />
-            <span className="truncate max-w-[7rem] sm:max-w-[10rem]">
-              {activeProfile?.name ?? "Perfil"}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm font-semibold leading-snug tracking-[-0.011em]">
+                {activeProfile?.name ?? "Perfil"}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {semestreLabel}
+                {semestreLabel && " · "}
+                {profiles.length === 1
+                  ? "1 perfil"
+                  : `${profiles.length} perfiles`}
+              </span>
             </span>
-            <ChevronDown className="size-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
-          </Button>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+          </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
           side="bottom"
-          className="w-[min(calc(100vw-2rem),16rem)] max-h-[70vh] overflow-y-auto"
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-[15rem] max-h-[70vh] overflow-y-auto"
         >
           {semestreLabel && (
             <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">

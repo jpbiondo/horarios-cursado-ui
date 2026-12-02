@@ -1,17 +1,45 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import Navbar from "./components/Navbar";
-import ScheduleToolbar from "./components/ScheduleToolbar";
-import { ThemeToggle } from "./components/ui/ThemeToggle";
-import BuscarMateriasSidebar from "./components/BuscarMateriasSidebar";
-import BuscarMaterias from "./components/BuscarMaterias";
-import WeeklySchedule from "./components/WeeklySchedule";
-import MobileWeeklySchedule from "./components/MobileWeeklySchedule";
-import SelectedMateriasList from "./components/SelectedMateriasList";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
-import { useProfiles } from "./hooks/useProfiles";
-import { SEMESTRE_FIJO_ID, SEMESTRES_SELECCIONABLES } from "./constants";
 import { useTheme } from "next-themes";
+import { CalendarSearch, Menu, Plus } from "lucide-react";
+import logo from "./assets/logo.png";
+import BuscarMateriasSidebar from "./components/BuscarMateriasSidebar";
+import WeeklySchedule from "./components/WeeklySchedule";
+import MobileWeeklySchedule from "./components/MobileWeeklySchedule";
+import ProfileSwitcher from "./components/ProfileSwitcher";
+import SemestreSwitcher from "./components/SemestreSwitcher";
+import ExportMenu from "./components/ExportMenu";
+import MateriaConfigPopover from "./components/MateriaConfigPopover";
+import AppSidebar from "./components/sidebar/AppSidebar";
+import SidebarMateriasList from "./components/sidebar/SidebarMateriasList";
+import { Button } from "./components/ui/button";
+import { Switcher, SwitcherItem } from "./components/ui/switcher";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "./components/ui/sheet";
+import { useProfiles } from "./hooks/useProfiles";
+import { useLocalStorageState } from "./hooks/useLocalStorageState";
+import { useMediaQuery } from "./hooks/useMediaQuery";
+import { SEMESTRE_FIJO_ID, SEMESTRES_SELECCIONABLES } from "./constants";
+import { buildMateriaColorMap, parseCarreraMateriasToEvents } from "./lib/utils";
+import {
+  formatDuration,
+  getHourRange,
+  getWeeklyMinutes,
+  RangoHorario,
+} from "./lib/schedule";
+import { MateriaByComisionDTO } from "./types/MateriaByComisionDTO";
+
+const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
+const isRango = (v: unknown): v is RangoHorario =>
+  v === "mis-horas" || v === "completo";
+
+const materiaKey = (m: MateriaByComisionDTO) =>
+  `${m.materiaNombre}|${m.comisionNombre}`;
 
 function ScheduleEstudiante() {
   const {
@@ -33,6 +61,7 @@ function ScheduleEstudiante() {
   const exportScheduleRefFull = useRef<HTMLDivElement | null>(null);
   const exportScheduleRefCropped = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const hasSelectedMaterias = materiasSeleccionadas.length > 0;
 
@@ -40,9 +69,9 @@ function ScheduleEstudiante() {
   // puede apuntar a un id que ya no sea elegible (p. ej. el anual, guardado por
   // una versión anterior). En ese caso volvemos al primero.
   //
-  // Con un semestre fijado hay que forzarlo acá además de deshabilitar el
-  // switcher: si no, el control muestra el fijado pero las búsquedas siguen
-  // usando el id guardado y traen materias del semestre equivocado.
+  // Con un semestre fijado hay que forzarlo acá además de esconder el
+  // switcher: si no, las búsquedas siguen usando el id guardado y traen
+  // materias del semestre equivocado.
   useEffect(() => {
     if (SEMESTRE_FIJO_ID !== null) {
       setActiveSemestreId(SEMESTRE_FIJO_ID);
@@ -52,36 +81,52 @@ function ScheduleEstudiante() {
     setActiveSemestreId(SEMESTRES_SELECCIONABLES[0].id);
   }, [activeSemestreId, setActiveSemestreId]);
 
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
-  const exportStartHour = useMemo(() => {
-    if (!materiasSeleccionadas.length) return undefined;
-    const hours: number[] = [];
-    materiasSeleccionadas.forEach((materia) => {
-      materia.horarios.forEach((horario) => {
-        const hour = Number(horario.horaDesde.substring(0, 2));
-        if (!Number.isNaN(hour)) {
-          hours.push(hour);
-        }
-      });
-    });
-    if (!hours.length) return undefined;
-    return Math.min(...hours);
-  }, [materiasSeleccionadas]);
+  const [collapsed, setCollapsed] = useLocalStorageState(
+    "horarios-sidebar-contraida",
+    false,
+    isBoolean,
+  );
+  const [rango, setRango] = useLocalStorageState<RangoHorario>(
+    "horarios-rango-horario",
+    "mis-horas",
+    isRango,
+  );
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [agregarOpen, setAgregarOpen] = useState(false);
+  const [config, setConfig] = useState<{
+    materia: MateriaByComisionDTO;
+    anchor: HTMLElement | null;
+  } | null>(null);
 
-  const exportOffsetHour = useMemo(() => {
-    if (!materiasSeleccionadas.length) return undefined;
-    const hours: number[] = [];
-    materiasSeleccionadas.forEach((materia) => {
-      materia.horarios.forEach((horario) => {
-        const hour = Number(horario.horaHasta.substring(0, 2));
-        if (!Number.isNaN(hour)) {
-          hours.push(hour);
-        }
-      });
-    });
-    if (!hours.length) return undefined;
-    return Math.max(...hours) + 1 - (exportStartHour ?? 8);
-  }, [materiasSeleccionadas, exportStartHour]);
+  const colorMap = useMemo(
+    () => buildMateriaColorMap(materiasSeleccionadas),
+    [materiasSeleccionadas],
+  );
+  const colorOf = useCallback(
+    (m: MateriaByComisionDTO) => colorMap.get(materiaKey(m)) ?? "blue",
+    [colorMap],
+  );
+
+  const events = useMemo(
+    () => parseCarreraMateriasToEvents(materiasSeleccionadas),
+    [materiasSeleccionadas],
+  );
+  const range = useMemo(
+    () => getHourRange(materiasSeleccionadas, rango),
+    [materiasSeleccionadas, rango],
+  );
+  const exportRangeCropped = useMemo(
+    () => getHourRange(materiasSeleccionadas, "mis-horas"),
+    [materiasSeleccionadas],
+  );
+  const exportRangeFull = useMemo(
+    () => getHourRange(materiasSeleccionadas, "completo"),
+    [materiasSeleccionadas],
+  );
+
+  const summary = hasSelectedMaterias
+    ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasSeleccionadas))} de cursado`
+    : "Todavía no agregaste materias";
 
   const handleExportPng = async (strategy: string) => {
     if (!hasSelectedMaterias) return;
@@ -108,102 +153,240 @@ function ScheduleEstudiante() {
     }
   };
 
+  const openConfig = (materia: MateriaByComisionDTO, anchor: HTMLElement) => {
+    if (!isDesktop) setMobileSidebarOpen(false);
+    setConfig({ materia, anchor });
+  };
+
+  const openConfigFromEvent = (event: CalendarEvent, anchor?: HTMLElement) => {
+    const materia = materiasSeleccionadas.find(
+      (m) =>
+        m.materiaNombre === event.materiaNombre &&
+        m.comisionNombre === event.comisionNombre,
+    );
+    if (materia) setConfig({ materia, anchor: anchor ?? null });
+  };
+
+  const removeMateria = (materia: MateriaByComisionDTO) => {
+    setConfig(null);
+    popFromMateriasSeleccionadas(materia);
+    toast(`Quitaste ${materia.materiaNombre}`, {
+      action: {
+        label: "Deshacer",
+        onClick: () => pushToMateriasSeleccionadas(materia),
+      },
+    });
+  };
+
+  const removeAll = () => {
+    const snapshot = materiasSeleccionadas;
+    deleteAllMateriasSeleccionadas();
+    toast(`Quitaste ${snapshot.length} materias`, {
+      action: {
+        label: "Deshacer",
+        onClick: () => pushManyToMateriasSeleccionadas(snapshot),
+      },
+    });
+  };
+
+  const openAgregar = () => {
+    setMobileSidebarOpen(false);
+    setAgregarOpen(true);
+  };
+
+  const profileSlot = (
+    <div className="flex flex-col gap-2">
+      <ProfileSwitcher
+        profiles={profiles}
+        activeProfile={activeProfile}
+        activeSemestreId={activeSemestreId}
+        onSelectProfile={setActiveProfile}
+        onCreateProfile={createProfile}
+        onRenameProfile={renameProfile}
+        onDuplicateProfile={duplicateProfile}
+        onDeleteProfile={deleteProfile}
+      />
+      {/* Mientras haya un único semestre cargado no hay nada que elegir. */}
+      {SEMESTRE_FIJO_ID === null && (
+        <SemestreSwitcher
+          activeSemestreId={activeSemestreId}
+          onSelectSemestre={setActiveSemestreId}
+          className="w-full"
+        />
+      )}
+    </div>
+  );
+
+  const materiasList = (
+    <SidebarMateriasList
+      materias={materiasSeleccionadas}
+      colorOf={colorOf}
+      activeMateria={config?.materia.materiaNombre ?? null}
+      onOpenOptions={openConfig}
+      onRemoveAll={removeAll}
+    />
+  );
+
+  const renderExport = (iconOnly: boolean) => (
+    <ExportMenu
+      iconOnly={iconOnly}
+      hasSelectedMaterias={hasSelectedMaterias}
+      onExportPng={handleExportPng}
+    />
+  );
+
   return (
-    <div className="app-root bg-background min-h-0 h-full flex flex-col overflow-hidden relative">
-      <Navbar rightContent={<ThemeToggle />} />
+    <div className="app-root relative flex min-h-0 overflow-hidden bg-background">
+      {/* Desktop: barra lateral fija. */}
+      <AppSidebar
+        className="hidden lg:flex"
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((c) => !c)}
+        profileSlot={profileSlot}
+        onAgregar={openAgregar}
+        agregarExpanded={agregarOpen}
+        renderExport={renderExport}
+      >
+        {materiasList}
+      </AppSidebar>
+
+      {/* Mobile: la misma barra, en un Sheet. */}
+      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+        <SheetContent side="left" className="w-[300px] gap-0 p-0 lg:hidden">
+          <SheetTitle className="sr-only">Menú</SheetTitle>
+          <SheetDescription className="sr-only">
+            Perfil, materias del horario y exportación
+          </SheetDescription>
+          <AppSidebar
+            variant="sheet"
+            profileSlot={profileSlot}
+            onAgregar={openAgregar}
+            renderExport={renderExport}
+          >
+            {materiasList}
+          </AppSidebar>
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2 lg:hidden">
+          <Button
+            variant="ghost"
+            size="icon"
+            shape="circle"
+            aria-label="Abrir menú"
+            onClick={() => setMobileSidebarOpen(true)}
+          >
+            <Menu />
+          </Button>
+          <img src={logo} alt="Horarios UTN" className="h-10 dark:invert" />
+        </div>
+
+        <main className="flex min-h-0 flex-1 flex-col px-4 pb-4 lg:px-6">
+          <header className="flex min-h-[72px] shrink-0 flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <div className="flex min-w-0 flex-col">
+              <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">
+                Mi semana
+              </h1>
+              <p className="text-[13px] tabular-nums text-muted-foreground">
+                {summary}
+              </p>
+            </div>
+            {hasSelectedMaterias && (
+              <Switcher
+                type="single"
+                value={rango}
+                onValueChange={(v) => v && setRango(v as RangoHorario)}
+                aria-label="Rango horario"
+                className="ml-auto hidden lg:inline-flex"
+              >
+                <SwitcherItem value="mis-horas">Mis horas</SwitcherItem>
+                <SwitcherItem value="completo">Día completo</SwitcherItem>
+              </Switcher>
+            )}
+          </header>
+
+          <div className="schedule-scroll relative min-h-0 flex-1 overflow-auto touch-pan-y">
+            {hasSelectedMaterias ? (
+              <>
+                <div className="hidden h-full lg:block">
+                  <WeeklySchedule
+                    events={events}
+                    range={range}
+                    highlightedMateria={config?.materia.materiaNombre ?? null}
+                    onEventClick={openConfigFromEvent}
+                  />
+                </div>
+                <div className="lg:hidden">
+                  <MobileWeeklySchedule
+                    selectedMaterias={materiasSeleccionadas}
+                    onEventClick={(event) => openConfigFromEvent(event)}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="flex h-full min-h-80 flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-border bg-muted/20 px-6 py-16 text-center">
+                <CalendarSearch className="size-12 text-muted-foreground" />
+                <div className="space-y-1">
+                  <p className="font-medium">Tu semana está vacía</p>
+                  <p className="max-w-sm text-sm text-muted-foreground">
+                    Buscá tus materias por nombre o por comisión y van a
+                    aparecer acá.
+                  </p>
+                </div>
+                <Button variant="outline" onClick={openAgregar}>
+                  <Plus />
+                  Agregar materias
+                </Button>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
 
       <BuscarMateriasSidebar
         selectedMaterias={materiasSeleccionadas}
         semestreId={activeSemestreId}
         pushToMateriasSeleccionadas={pushToMateriasSeleccionadas}
         pushManyToMateriasSeleccionadas={pushManyToMateriasSeleccionadas}
-        open={sidebarOpen}
-        onOpenChange={setSidebarOpen}
+        open={agregarOpen}
+        onOpenChange={setAgregarOpen}
       />
 
-      <main className="w-full max-w-full mx-auto flex-1 min-h-0 flex flex-col relative">
-        <ScheduleToolbar
-          activeSemestreId={activeSemestreId}
-          onSelectSemestre={setActiveSemestreId}
-          profiles={profiles}
-          activeProfile={activeProfile}
-          onSelectProfile={setActiveProfile}
-          onCreateProfile={createProfile}
-          onRenameProfile={renameProfile}
-          onDuplicateProfile={duplicateProfile}
-          onDeleteProfile={deleteProfile}
-          hasSelectedMaterias={hasSelectedMaterias}
-          onExportPng={handleExportPng}
-        />
-        <div className="flex-1 min-h-0 flex flex-row gap-0 overflow-hidden w-full">
-          {/* Columna del calendario. La lista de materias elegidas es contenido
-              del calendario, no cromo global: vive acá adentro y no arriba de
-              todo. Así el panel de búsqueda arranca justo debajo de la toolbar
-              y gana la altura que antes le comía esa fila. */}
-          <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-            <SelectedMateriasList
-              selectedMaterias={materiasSeleccionadas}
-              popFromMateriasSeleccionadas={popFromMateriasSeleccionadas}
-              deleteAllMateriasSeleccionadas={deleteAllMateriasSeleccionadas}
-            />
-            <div className="schedule-scroll flex-1 flex flex-col relative min-h-0 overflow-y-auto overflow-x-auto touch-pan-y">
-              <div className="hidden md:block flex-1">
-                <WeeklySchedule
-                  selectedMaterias={materiasSeleccionadas}
-                  heightInRem={3}
-                />
-              </div>
-              <div className="md:hidden px-4 pt-4 flex-1">
-                <MobileWeeklySchedule
-                  selectedMaterias={materiasSeleccionadas}
-                />
-              </div>
-            </div>
-          </div>
-          <aside className="w-80 min-w-80 flex-shrink-0 flex-col border-l border-border bg-card overflow-hidden hidden lg:flex">
-            <div className="px-4 py-3 border-b border-border">
-              <h2 className="text-sm font-semibold leading-snug tracking-[-0.011em]">
-                Buscar materias
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Busca materias para añadir al calendario
-              </p>
-            </div>
-            <BuscarMaterias
-              variant="inline"
-              selectedMaterias={materiasSeleccionadas}
-              semestreId={activeSemestreId}
-              pushManyToMateriasSeleccionadas={pushManyToMateriasSeleccionadas}
-              pushToMateriasSeleccionadas={pushToMateriasSeleccionadas}
-            />
-          </aside>
+      <MateriaConfigPopover
+        materia={config?.materia ?? null}
+        anchor={config?.anchor ?? null}
+        asSheet={!isDesktop}
+        onClose={() => setConfig(null)}
+        onRemove={removeMateria}
+      />
+
+      {/* Grillas fuera de pantalla para el export a PNG: tamaño fijo, sin
+          "hoy" ni "ahora", con nombres cortos. */}
+      {hasSelectedMaterias && (
+        <div className="absolute -left-[99999px] top-0 w-[1100px]" aria-hidden="true" inert>
+          <WeeklySchedule
+            events={events}
+            range={exportRangeCropped}
+            containerRef={exportScheduleRefCropped}
+            hideCurrentTimeIndicator
+            hideTodayHighlight
+            preferShortNames
+            hourHeightRem={3}
+            className="bg-background p-4"
+          />
+          <WeeklySchedule
+            events={events}
+            range={exportRangeFull}
+            containerRef={exportScheduleRefFull}
+            hideCurrentTimeIndicator
+            hideTodayHighlight
+            preferShortNames
+            hourHeightRem={3}
+            className="bg-background p-4"
+          />
         </div>
-        {/* Off-screen WeeklySchedule for PNG export (print-friendly) */}
-        {hasSelectedMaterias && (
-          <div className="absolute -left-[99999px] top-0">
-            <WeeklySchedule
-              selectedMaterias={materiasSeleccionadas}
-              containerRef={exportScheduleRefCropped}
-              hideCurrentTimeIndicator
-              hideTodayHighlight
-              startHourOverride={exportStartHour}
-              offsetHourOverride={exportOffsetHour}
-              heightInRem={3}
-            />
-          </div>
-        )}
-        {hasSelectedMaterias && (
-          <div className="absolute -left-[99999px] top-0">
-            <WeeklySchedule
-              selectedMaterias={materiasSeleccionadas}
-              containerRef={exportScheduleRefFull}
-              hideCurrentTimeIndicator
-              hideTodayHighlight
-              heightInRem={3}
-            />
-          </div>
-        )}
-      </main>
+      )}
     </div>
   );
 }

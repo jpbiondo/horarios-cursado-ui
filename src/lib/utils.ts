@@ -106,6 +106,8 @@ export const parseCarreraMateriasToEvents = (
         day: getAbreviacionDia(horario.dia),
         color,
         comisionNombre: materia.comisionNombre,
+        materiaNombre: materia.materiaNombre,
+        shortTitle: materia.materiaNombreAbrev || materia.materiaNombre,
       });
     }
   }

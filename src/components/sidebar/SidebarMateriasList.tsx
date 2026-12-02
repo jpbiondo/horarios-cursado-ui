@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EyeOff, MoreHorizontal, Search, Trash2 } from "lucide-react";
+import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
+import { getEventSwatch } from "@/lib/eventColors";
+import { getDiasResumen } from "@/lib/schedule";
+import { cn } from "@/lib/utils";
+import { Button } from "../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+
+/** Desde acá las filas pasan a una línea y aparece el filtro. */
+export const COMPACT_LIST_THRESHOLD = 8;
+
+const normalize = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+
+interface SidebarMateriasListProps {
+  materias: MateriaByComisionDTO[];
+  colorOf: (materia: MateriaByComisionDTO) => string;
+  isHidden?: (materia: MateriaByComisionDTO) => boolean;
+  /** Materia con la configuración abierta: su fila queda marcada. */
+  activeMateria?: string | null;
+  onOpenOptions: (materia: MateriaByComisionDTO, anchor: HTMLElement) => void;
+  onRemoveAll: () => void;
+}
+
+export default function SidebarMateriasList({
+  materias,
+  colorOf,
+  isHidden,
+  activeMateria,
+  onOpenOptions,
+  onRemoveAll,
+}: SidebarMateriasListProps) {
+  const [filter, setFilter] = useState("");
+  const compact = materias.length >= COMPACT_LIST_THRESHOLD;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [showFade, setShowFade] = useState(false);
+
+  const visible = useMemo(() => {
+    if (!compact || !filter.trim()) return materias;
+    const q = normalize(filter.trim());
+    return materias.filter(
+      (m) =>
+        normalize(m.materiaNombre).includes(q) ||
+        normalize(m.comisionNombre).includes(q) ||
+        normalize(m.materiaNombreAbrev ?? "").includes(q),
+    );
+  }, [materias, filter, compact]);
+
+  // El degradado sólo tiene sentido si queda algo abajo por ver.
+  const updateFade = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setShowFade(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateFade();
+    const ro = new ResizeObserver(updateFade);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [updateFade, visible]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="mb-1.5 mt-4 flex items-center justify-between pl-1">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground tabular-nums">
+          Materias · {materias.length}
+        </h2>
+        {materias.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                shape="circle"
+                className="size-7 text-muted-foreground"
+                aria-label="Opciones de la lista"
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem variant="destructive" onSelect={onRemoveAll}>
+                <Trash2 />
+                Quitar todas
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+
+      {compact && (
+        <label className="mb-1.5 flex h-8 shrink-0 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-muted-foreground focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+          <Search className="size-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Filtrar mis materias</span>
+          <input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filtrar mis materias"
+            className="h-full w-full min-w-0 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+      )}
+
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={updateFade}
+          className="h-full overflow-y-auto overscroll-contain pr-1 scrollbar-thin"
+        >
+          {materias.length === 0 ? (
+            <p className="px-1 py-2 text-[13px] text-muted-foreground">
+              Todavía no agregaste materias.
+            </p>
+          ) : visible.length === 0 ? (
+            <p className="px-1 py-2 text-[13px] text-muted-foreground">
+              Ninguna coincide con “{filter.trim()}”.
+            </p>
+          ) : (
+            <ul className="flex flex-col">
+              {visible.map((materia) => {
+                const hidden = isHidden?.(materia) ?? false;
+                const active = activeMateria === materia.materiaNombre;
+                const dias = getDiasResumen(materia);
+                return (
+                  <li key={`${materia.materiaNombre}|${materia.comisionNombre}`}>
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-expanded={active}
+                      aria-label={`Configurar ${materia.materiaNombre} (${materia.comisionNombre})`}
+                      onClick={(e) => onOpenOptions(materia, e.currentTarget)}
+                      className={cn(
+                        "group flex w-full items-center gap-2.5 rounded-md px-1.5 text-left outline-none touch-manipulation",
+                        "transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+                        compact ? "min-h-8" : "min-h-11 py-1",
+                        active && "bg-accent",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-2.5 shrink-0 rounded-[3px]",
+                          getEventSwatch(colorOf(materia)),
+                          hidden && "opacity-40",
+                        )}
+                      />
+                      {compact ? (
+                        <>
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate text-[13px] font-medium",
+                              hidden && "text-muted-foreground",
+                            )}
+                          >
+                            {materia.materiaNombre}
+                          </span>
+                          <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground group-hover:hidden group-focus-visible:hidden group-aria-expanded:hidden">
+                            {dias}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span
+                            className={cn(
+                              "truncate text-[13px] font-medium",
+                              hidden && "text-muted-foreground",
+                            )}
+                          >
+                            {materia.materiaNombre}
+                          </span>
+                          <span className="truncate text-[11.5px] text-muted-foreground">
+                            {materia.comisionNombre}
+                            {dias && ` · ${dias}`}
+                          </span>
+                        </span>
+                      )}
+                      {hidden && (
+                        <EyeOff
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                          aria-label="Oculta del calendario"
+                        />
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground",
+                          "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none",
+                          active && "bg-background text-foreground opacity-100",
+                          compact && "hidden group-hover:flex group-focus-visible:flex group-aria-expanded:flex",
+                        )}
+                      >
+                        <MoreHorizontal className="size-4" />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-sidebar transition-opacity duration-200 motion-reduce:transition-none",
+            showFade ? "opacity-100" : "opacity-0",
+          )}
+        />
+      </div>
+    </div>
+  );
+}

@@ -6,6 +6,10 @@ declare interface CalendarEvent {
   day: string;
   color: string;
   comisionNombre?: string;
+  /** Nombre completo, sin la comisión. Identifica a la materia en el perfil. */
+  materiaNombre: string;
+  /** Lo que se muestra cuando el bloque es angosto y en la imagen exportada. */
+  shortTitle: string;
 }
 
 declare interface Subject {

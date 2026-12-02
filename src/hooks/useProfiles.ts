@@ -25,6 +25,25 @@ function saveStorage(storage: ProfilesStorage): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(storage));
 }
 
+const activeBucketOf = (storage: ProfilesStorage) =>
+  getSemestreProfiles(storage, storage.activeSemestreId);
+
+const activeProfileOf = (bucket: SemestreProfiles): Profile | null =>
+  bucket.profiles.find((p) => p.id === bucket.activeProfileId) ??
+  bucket.profiles[0] ??
+  null;
+
+const withActiveBucket = (
+  storage: ProfilesStorage,
+  bucket: SemestreProfiles,
+): ProfilesStorage => ({
+  ...storage,
+  semestres: { ...storage.semestres, [storage.activeSemestreId]: bucket },
+});
+
+const sameMateria = (a: MateriaByComisionDTO, b: MateriaByComisionDTO) =>
+  a.materiaNombre === b.materiaNombre && a.comisionNombre === b.comisionNombre;
+
 export function useProfiles() {
   const [state, setState] = useState(loadStorage);
   const hasShownRecoveryToast = useRef(false);
@@ -41,33 +60,32 @@ export function useProfiles() {
     }
   }, [state.hadRecoveryError]);
 
-  const persist = useCallback((next: ProfilesStorage) => {
-    saveStorage(next);
-    setState((prev) => ({ ...prev, storage: next }));
-  }, []);
-
-  /** Reemplaza el bucket del semestre activo dejando los demás intactos. */
-  const persistActiveSemestre = useCallback(
-    (bucket: SemestreProfiles) => {
-      persist({
-        ...storage,
-        semestres: { ...storage.semestres, [activeSemestreId]: bucket },
+  /**
+   * Toda escritura parte del estado más reciente, no del de este render. Así
+   * una acción diferida (el "Deshacer" de un toast) no pisa lo que pasó entre
+   * medio.
+   */
+  const update = useCallback(
+    (fn: (prev: ProfilesStorage) => ProfilesStorage) => {
+      setState((prev) => {
+        const next = fn(prev.storage);
+        if (next === prev.storage) return prev;
+        saveStorage(next);
+        return { ...prev, storage: next };
       });
     },
-    [persist, storage, activeSemestreId],
+    [],
   );
 
   // Un semestre visitado por primera vez arranca con un perfil vacío.
   useEffect(() => {
     if (storage.semestres[activeSemestreId]) return;
-    persist({
-      ...storage,
-      semestres: {
-        ...storage.semestres,
-        [activeSemestreId]: createEmptySemestre(),
-      },
-    });
-  }, [storage, activeSemestreId, persist]);
+    update((prev) =>
+      prev.semestres[prev.activeSemestreId]
+        ? prev
+        : withActiveBucket(prev, createEmptySemestre()),
+    );
+  }, [storage, activeSemestreId, update]);
 
   const activeSemestre = useMemo(
     () => getSemestreProfiles(storage, activeSemestreId),
@@ -75,49 +93,71 @@ export function useProfiles() {
   );
 
   const profiles = activeSemestre.profiles;
-
   const activeProfile = useMemo(
-    () =>
-      profiles.find((p) => p.id === activeSemestre.activeProfileId) ??
-      profiles[0] ??
-      null,
-    [profiles, activeSemestre.activeProfileId],
+    () => activeProfileOf(activeSemestre),
+    [activeSemestre],
   );
 
-  const materiasSeleccionadas = activeProfile?.materias ?? [];
+  const materiasSeleccionadas = useMemo(
+    () => activeProfile?.materias ?? [],
+    [activeProfile],
+  );
 
   const setActiveSemestreId = useCallback(
     (semestreId: number) => {
-      if (semestreId === storage.activeSemestreId) return;
-      persist({ ...storage, activeSemestreId: semestreId });
+      update((prev) =>
+        prev.activeSemestreId === semestreId
+          ? prev
+          : { ...prev, activeSemestreId: semestreId },
+      );
     },
-    [persist, storage],
+    [update],
+  );
+
+  /** Aplica `fn` al perfil activo del semestre activo, en su versión más reciente. */
+  const updateActiveProfile = useCallback(
+    (fn: (profile: Profile) => Profile) => {
+      update((prev) => {
+        const bucket = activeBucketOf(prev);
+        const profile = activeProfileOf(bucket);
+        if (!profile) return prev;
+        return withActiveBucket(prev, {
+          ...bucket,
+          profiles: bucket.profiles.map((p) =>
+            p.id === profile.id ? fn(p) : p,
+          ),
+        });
+      });
+    },
+    [update],
   );
 
   const updateActiveProfileMaterias = useCallback(
     (updater: (prev: MateriaByComisionDTO[]) => MateriaByComisionDTO[]) => {
-      if (!activeProfile) return;
-      const next = updater(activeProfile.materias);
-      persistActiveSemestre({
-        ...activeSemestre,
-        profiles: profiles.map((p) =>
-          p.id === activeProfile.id ? { ...p, materias: next } : p,
-        ),
-      });
+      updateActiveProfile((p) => ({ ...p, materias: updater(p.materias) }));
     },
-    [activeProfile, activeSemestre, profiles, persistActiveSemestre],
+    [updateActiveProfile],
   );
 
   const pushToMateriasSeleccionadas = useCallback(
     (nuevaMateria: MateriaByComisionDTO) => {
-      updateActiveProfileMaterias((prev) => [...prev, nuevaMateria]);
+      updateActiveProfileMaterias((prev) =>
+        prev.some((m) => sameMateria(m, nuevaMateria))
+          ? prev
+          : [...prev, nuevaMateria],
+      );
     },
     [updateActiveProfileMaterias],
   );
 
   const pushManyToMateriasSeleccionadas = useCallback(
     (nuevasMaterias: MateriaByComisionDTO[]) => {
-      updateActiveProfileMaterias((prev) => [...prev, ...nuevasMaterias]);
+      updateActiveProfileMaterias((prev) => [
+        ...prev,
+        ...nuevasMaterias.filter(
+          (nueva) => !prev.some((m) => sameMateria(m, nueva)),
+        ),
+      ]);
     },
     [updateActiveProfileMaterias],
   );
@@ -125,12 +165,25 @@ export function useProfiles() {
   const popFromMateriasSeleccionadas = useCallback(
     (materia: MateriaByComisionDTO) => {
       updateActiveProfileMaterias((prev) =>
-        prev.filter(
-          (m) =>
-            m.comisionNombre !== materia.comisionNombre ||
-            m.materiaNombre !== materia.materiaNombre,
-        ),
+        prev.filter((m) => !sameMateria(m, materia)),
       );
+    },
+    [updateActiveProfileMaterias],
+  );
+
+  const popManyFromMateriasSeleccionadas = useCallback(
+    (materias: MateriaByComisionDTO[]) => {
+      updateActiveProfileMaterias((prev) =>
+        prev.filter((m) => !materias.some((x) => sameMateria(m, x))),
+      );
+    },
+    [updateActiveProfileMaterias],
+  );
+
+  /** Reemplaza la lista entera; lo usa el "Deshacer" de quitar todas. */
+  const setMateriasSeleccionadas = useCallback(
+    (materias: MateriaByComisionDTO[]) => {
+      updateActiveProfileMaterias(() => materias);
     },
     [updateActiveProfileMaterias],
   );
@@ -141,52 +194,62 @@ export function useProfiles() {
 
   const setActiveProfile = useCallback(
     (id: string) => {
-      if (profiles.some((p) => p.id === id)) {
-        persistActiveSemestre({ ...activeSemestre, activeProfileId: id });
-      }
+      update((prev) => {
+        const bucket = activeBucketOf(prev);
+        if (!bucket.profiles.some((p) => p.id === id)) return prev;
+        return withActiveBucket(prev, { ...bucket, activeProfileId: id });
+      });
     },
-    [profiles, activeSemestre, persistActiveSemestre],
+    [update],
   );
 
   const createProfile = useCallback(() => {
     const newProfile = buildProfile(`Perfil ${profiles.length + 1}`);
-    persistActiveSemestre({
-      profiles: [...profiles, newProfile],
-      activeProfileId: newProfile.id,
+    update((prev) => {
+      const bucket = activeBucketOf(prev);
+      return withActiveBucket(prev, {
+        profiles: [...bucket.profiles, newProfile],
+        activeProfileId: newProfile.id,
+      });
     });
     return newProfile;
-  }, [profiles, persistActiveSemestre]);
+  }, [profiles.length, update]);
 
   const deleteProfile = useCallback(
     (id: string) => {
-      const filtered = profiles.filter((p) => p.id !== id);
-      if (filtered.length === 0) {
-        persistActiveSemestre(createEmptySemestre());
-        return;
-      }
-      persistActiveSemestre({
-        profiles: filtered,
-        activeProfileId:
-          activeSemestre.activeProfileId === id
-            ? filtered[0].id
-            : activeSemestre.activeProfileId,
+      update((prev) => {
+        const bucket = activeBucketOf(prev);
+        const filtered = bucket.profiles.filter((p) => p.id !== id);
+        if (filtered.length === 0) {
+          return withActiveBucket(prev, createEmptySemestre());
+        }
+        return withActiveBucket(prev, {
+          profiles: filtered,
+          activeProfileId:
+            bucket.activeProfileId === id
+              ? filtered[0].id
+              : bucket.activeProfileId,
+        });
       });
     },
-    [profiles, activeSemestre, persistActiveSemestre],
+    [update],
   );
 
   const renameProfile = useCallback(
     (id: string, name: string) => {
       const trimmed = name.trim();
       if (!trimmed) return;
-      persistActiveSemestre({
-        ...activeSemestre,
-        profiles: profiles.map((p) =>
-          p.id === id ? { ...p, name: trimmed } : p,
-        ),
+      update((prev) => {
+        const bucket = activeBucketOf(prev);
+        return withActiveBucket(prev, {
+          ...bucket,
+          profiles: bucket.profiles.map((p) =>
+            p.id === id ? { ...p, name: trimmed } : p,
+          ),
+        });
       });
     },
-    [profiles, activeSemestre, persistActiveSemestre],
+    [update],
   );
 
   const duplicateProfile = useCallback(
@@ -194,16 +257,20 @@ export function useProfiles() {
       const source = profiles.find((p) => p.id === id);
       if (!source) return null;
       const newProfile: Profile = {
+        ...source,
         ...buildProfile(`${source.name} (copia)`),
         materias: [...source.materias],
       };
-      persistActiveSemestre({
-        profiles: [...profiles, newProfile],
-        activeProfileId: newProfile.id,
+      update((prev) => {
+        const bucket = activeBucketOf(prev);
+        return withActiveBucket(prev, {
+          profiles: [...bucket.profiles, newProfile],
+          activeProfileId: newProfile.id,
+        });
       });
       return newProfile;
     },
-    [profiles, persistActiveSemestre],
+    [profiles, update],
   );
 
   return {
@@ -215,11 +282,14 @@ export function useProfiles() {
     pushManyToMateriasSeleccionadas,
     pushToMateriasSeleccionadas,
     popFromMateriasSeleccionadas,
+    popManyFromMateriasSeleccionadas,
+    setMateriasSeleccionadas,
     deleteAllMateriasSeleccionadas,
     setActiveProfile,
     createProfile,
     deleteProfile,
     renameProfile,
     duplicateProfile,
+    updateActiveProfile,
   };
 }
