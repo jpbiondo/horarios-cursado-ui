@@ -68,3 +68,6 @@ export const SEMESTRES_SELECCIONABLES = SEMESTRES.filter(
  */
 export const SEMESTRE_FIJO_ID: number | null = 3;
 
+
+/** Repositorio público del front; el menú de info enlaza acá. */
+export const REPO_URL = "https://github.com/jpbiondo/horarios-cursado-ui";

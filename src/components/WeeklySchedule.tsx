@@ -5,6 +5,7 @@ import { getEventRing, getEventSurface } from "../lib/eventColors";
 import {
   assignLanes,
   capitalize,
+  formatHora,
   formatHour,
   getTodayIndex,
   HourRange,
@@ -27,7 +28,7 @@ interface WeeklyScheduleProps {
   hideTodayHighlight?: boolean;
   /**
    * Alto fijo por hora. Sin él la grilla ocupa el alto disponible (con un
-   * mínimo de 3rem por hora); el export lo fija para que la imagen no dependa
+   * mínimo de 4rem por hora); el export lo fija para que la imagen no dependa
    * del tamaño de la ventana.
    */
   hourHeightRem?: number;
@@ -86,7 +87,7 @@ const WeeklySchedule = ({
   const columns = `3.25rem repeat(${WEEKDAYS.length}, minmax(0, 1fr))`;
   const bodyStyle: React.CSSProperties = hourHeightRem
     ? { height: `${hours.length * hourHeightRem}rem` }
-    : { minHeight: `${hours.length * 3}rem` };
+    : { minHeight: `${hours.length * 4}rem` };
   const showNow =
     !hideCurrentTimeIndicator &&
     todayIndex >= 0 &&
@@ -196,7 +197,7 @@ const WeeklySchedule = ({
                     )}
                   >
                     <span className="whitespace-nowrap">
-                      {event.startHour} – {event.endHour}
+                      {event.startHour} – {formatHora(event.endHour)}
                     </span>
                     {event.comisionNombre && !narrow && (
                       <>
@@ -220,9 +221,9 @@ const WeeklySchedule = ({
                     data-materia-anchor={event.materiaNombre}
                     aria-haspopup="dialog"
                     onClick={(e) => onEventClick?.(event, e.currentTarget)}
-                    aria-label={`${event.materiaNombre}, ${event.comisionNombre ?? ""}, ${capitalize(day)} de ${event.startHour} a ${event.endHour}`}
+                    aria-label={`${event.materiaNombre}, ${event.comisionNombre ?? ""}, ${capitalize(day)} de ${event.startHour} a ${formatHora(event.endHour)}`}
                     className={cn(
-                      "absolute z-10 flex select-none flex-col items-start overflow-hidden rounded-lg border text-left touch-manipulation outline-none",
+                      "absolute z-10 flex select-none flex-col items-start justify-center overflow-hidden rounded-lg border text-left touch-manipulation outline-none",
                       "transition-[box-shadow,transform] duration-150 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
                       "focus-visible:ring-[3px] focus-visible:ring-ring/50",
                       compact ? "justify-center px-2.5 py-1" : "gap-1 px-3 py-2",

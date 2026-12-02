@@ -126,8 +126,8 @@ export const parseCarreraMateriasToEvents = (
     const shortTitle = getNombreCorto(materia, override);
     for (const horario of materia.horarios) {
       events.push({
-        title: `${shortTitle} ${materia.comisionNombre}`,
-        desc: `${materia.materiaNombre} ${materia.comisionNombre}`,
+        title: `${shortTitle} ${materia.comisionNombre}`.trim(),
+        desc: `${materia.materiaNombre} ${materia.comisionNombre}`.trim(),
         startHour: horario.horaDesde.substring(0, 5),
         endHour: horario.horaHasta.substring(0, 5),
         day: getAbreviacionDia(horario.dia),

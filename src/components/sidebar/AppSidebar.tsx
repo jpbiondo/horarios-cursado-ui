@@ -2,6 +2,7 @@ import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { LogoMark, LogoWordmark } from "../brand/Logo";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
+import InfoMenu from "../InfoMenu";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
@@ -60,7 +61,6 @@ export default function AppSidebar({
           <TooltipTrigger asChild>
             <Button
               size="icon"
-              shape="circle"
               variant={agregarExpanded ? "secondary" : "default"}
               aria-label={`Agregar materias (${shortcutLabel()})`}
               aria-expanded={agregarExpanded}
@@ -76,6 +76,7 @@ export default function AppSidebar({
         <div className="mt-auto flex flex-col items-center gap-1 border-t border-border pt-2">
           {renderExport(true)}
           <ThemeToggle />
+          <InfoMenu />
         </div>
       </aside>
     );
@@ -137,6 +138,7 @@ export default function AppSidebar({
       <div className="mt-2 flex items-center gap-1 border-t border-border pt-2.5">
         {renderExport(false)}
         <ThemeToggle />
+        <InfoMenu />
       </div>
     </aside>
   );

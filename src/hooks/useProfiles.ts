@@ -192,6 +192,28 @@ export function useProfiles() {
     [updateActiveProfileMaterias],
   );
 
+  /**
+   * Cambia una materia por otra en el mismo lugar de la lista (editar una
+   * personalizada). Si cambió el nombre, su color y nombre corto la siguen.
+   */
+  const replaceMateria = useCallback(
+    (prevMateria: MateriaByComisionDTO, nextMateria: MateriaByComisionDTO) => {
+      updateActiveProfile((p) => {
+        if (!p.materias.some((m) => sameMateria(m, prevMateria))) return p;
+        const materias = p.materias.map((m) =>
+          sameMateria(m, prevMateria) ? nextMateria : m,
+        );
+        const from = prevMateria.materiaNombre;
+        const to = nextMateria.materiaNombre;
+        if (from === to || !p.overrides[from]) return { ...p, materias };
+        const overrides = { ...p.overrides, [to]: p.overrides[from] };
+        delete overrides[from];
+        return { ...p, materias, overrides };
+      });
+    },
+    [updateActiveProfile],
+  );
+
   const deleteAllMateriasSeleccionadas = useCallback(() => {
     updateActiveProfileMaterias(() => []);
   }, [updateActiveProfileMaterias]);
@@ -264,6 +286,40 @@ export function useProfiles() {
     [update],
   );
 
+  /**
+   * Vuelve a poner un perfil eliminado en su lugar; lo usa el "Deshacer".
+   * Si ya está (doble clic en el toast) no hace nada.
+   */
+  const restoreProfile = useCallback(
+    (profile: Profile, index: number) => {
+      update((prev) => {
+        const bucket = activeBucketOf(prev);
+        if (bucket.profiles.some((p) => p.id === profile.id)) return prev;
+        const profiles = [...bucket.profiles];
+        profiles.splice(Math.min(index, profiles.length), 0, profile);
+        return withActiveBucket(prev, { ...bucket, profiles });
+      });
+    },
+    [update],
+  );
+
+  /** Mueve un perfil a otra posición de la lista; no cambia el activo. */
+  const moveProfile = useCallback(
+    (id: string, toIndex: number) => {
+      update((prev) => {
+        const bucket = activeBucketOf(prev);
+        const from = bucket.profiles.findIndex((p) => p.id === id);
+        const to = Math.max(0, Math.min(toIndex, bucket.profiles.length - 1));
+        if (from === -1 || from === to) return prev;
+        const profiles = [...bucket.profiles];
+        const [moved] = profiles.splice(from, 1);
+        profiles.splice(to, 0, moved);
+        return withActiveBucket(prev, { ...bucket, profiles });
+      });
+    },
+    [update],
+  );
+
   const renameProfile = useCallback(
     (id: string, name: string) => {
       const trimmed = name.trim();
@@ -314,10 +370,13 @@ export function useProfiles() {
     popFromMateriasSeleccionadas,
     popManyFromMateriasSeleccionadas,
     setMateriasSeleccionadas,
+    replaceMateria,
     deleteAllMateriasSeleccionadas,
     setActiveProfile,
     createProfile,
     deleteProfile,
+    restoreProfile,
+    moveProfile,
     renameProfile,
     duplicateProfile,
     setMateriaOverride,

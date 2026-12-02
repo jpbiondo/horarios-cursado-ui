@@ -100,8 +100,15 @@ export const primeraOcurrencia = (desde: Fecha, weekday: number): Fecha => {
   return fromUtcDate(d);
 };
 
-const formatLocal = (f: Fecha, hhmm: string) => {
+const formatLocal = (f: Fecha, hhmm: string): string => {
   const [h = "0", m = "0"] = hhmm.split(":");
+  // Una personalizada puede terminar a medianoche ("24:00"): en el .ics es
+  // las 00:00 del día siguiente.
+  if (+h >= 24) {
+    const d = toUtcDate(f);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return formatLocal(fromUtcDate(d), `${+h - 24}:${m}`);
+  }
   return `${pad(f.anio, 4)}${pad(f.mes)}${pad(f.dia)}T${pad(+h)}${pad(+m)}00`;
 };
 
@@ -216,8 +223,17 @@ export const buildIcs = ({
 
       const desde = horario.horaDesde.substring(0, 5);
       const hasta = horario.horaHasta.substring(0, 5);
-      const summary = `${materia.materiaNombre} · ${materia.comisionNombre}`;
-      const description = `${materia.materiaNombre}\nComisión ${materia.comisionNombre}`;
+      // Las personalizadas no tienen comisión; sí, quizás, aula o nota.
+      const summary = materia.comisionNombre
+        ? `${materia.materiaNombre} · ${materia.comisionNombre}`
+        : materia.materiaNombre;
+      const description = [
+        materia.materiaNombre,
+        materia.comisionNombre && `Comisión ${materia.comisionNombre}`,
+        materia.nota,
+      ]
+        .filter(Boolean)
+        .join("\n");
       const uid = `${hash(`${materia.materiaNombre}|${materia.comisionNombre}|${weekday}|${desde}|${hasta}`)}-${hash(materia.materiaNombre)}@horarios-utn`;
 
       lines.push(

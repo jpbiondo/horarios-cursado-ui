@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import {
   CalendarPlus,
+  ChevronRight,
   FileDown,
   Image as ImageIcon,
   Mail,
@@ -28,6 +29,7 @@ import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Switcher, SwitcherItem } from "./ui/switcher";
 import CalendarImportDialog, { ImportTarget } from "./CalendarImportDialog";
+import BottomSheet from "./mobile/BottomSheet";
 
 type FechasGuardadas = Record<string, { inicio: string; fin: string }>;
 
@@ -42,6 +44,13 @@ interface ExportMenuProps {
   materias: MateriaByComisionDTO[];
   semestreId: number;
   onExportPng: (strategy: "recortado" | "completo") => void;
+  /**
+   * Mobile: el mismo contenido en una hoja inferior, sin botón propio. Se abre
+   * con `open` desde afuera.
+   */
+  asSheet?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const sectionTitle =
@@ -52,25 +61,51 @@ function MenuRow({
   title,
   description,
   onClick,
+  sheet,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   description: string;
   onClick: () => void;
+  /** En la hoja de mobile: filas de 60 px, con chevron. */
+  sheet?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none"
+      className={cn(
+        "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+        sheet && "min-h-[60px] touch-manipulation",
+      )}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-        <Icon className="size-4" />
+      <span
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-md bg-muted text-foreground",
+          sheet ? "size-10" : "size-8",
+        )}
+      >
+        <Icon className={sheet ? "size-5" : "size-4"} />
       </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium">{title}</span>
-        <span className="text-xs text-muted-foreground">{description}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={cn("font-medium", sheet ? "text-[15px]" : "text-sm")}>
+          {title}
+        </span>
+        <span
+          className={cn(
+            "text-muted-foreground",
+            sheet ? "text-[13px]" : "text-xs",
+          )}
+        >
+          {description}
+        </span>
       </span>
+      {sheet && (
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      )}
     </button>
   );
 }
@@ -81,11 +116,20 @@ export default function ExportMenu({
   materias,
   semestreId,
   onExportPng,
+  asSheet,
+  open: openProp,
+  onOpenChange,
 }: ExportMenuProps) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
   const [importTarget, setImportTarget] = useState<ImportTarget | null>(null);
   const [recorte, setRecorte] = useState<RangoHorario>("mis-horas");
   const [editandoFechas, setEditandoFechas] = useState(false);
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) onOpenChange(next);
+    else setOpenState(next);
+    if (!next) setEditandoFechas(false);
+  };
   const [alarma, setAlarma] = useLocalStorageState(
     "horarios-aviso-15",
     true,
@@ -146,15 +190,257 @@ export default function ExportMenu({
     }
   };
 
+  const renderOptions = (sheet: boolean) => (
+    <div className={sheet ? "-mx-2" : "px-2 py-1.5"}>
+      <h3 className={sectionTitle}>Agregar a tu calendario</h3>
+      <MenuRow
+        sheet={sheet}
+        icon={CalendarPlus}
+        title="Google Calendar"
+        description="Descarga el archivo y te lleva a Importar"
+        onClick={() => exportarA("google")}
+      />
+      <MenuRow
+        sheet={sheet}
+        icon={Smartphone}
+        title="Apple Calendar"
+        description="Se abre directo en Calendario (Mac, iPhone)"
+        onClick={() => exportarA("apple")}
+      />
+      <MenuRow
+        sheet={sheet}
+        icon={Mail}
+        title="Outlook"
+        description="Outlook.com o la app de escritorio"
+        onClick={() => exportarA("outlook")}
+      />
+
+      <h3 className={cn(sectionTitle, "pt-3")}>Descargar</h3>
+      <MenuRow
+        sheet={sheet}
+        icon={FileDown}
+        title="Archivo .ics"
+        description="Para cualquier otra app de calendario"
+        onClick={() => exportarA("ics")}
+      />
+      <div
+        className={cn(
+          "flex items-center gap-2 pr-1",
+          sheet && "flex-col items-stretch gap-1 pr-0",
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <MenuRow
+        sheet={sheet}
+            icon={ImageIcon}
+            title="Imagen PNG"
+            description="Para compartir o de fondo de pantalla"
+            onClick={() => {
+              setOpen(false);
+              onExportPng(recorte === "completo" ? "completo" : "recortado");
+            }}
+          />
+        </div>
+        <Switcher
+          type="single"
+          value={recorte}
+          onValueChange={(v) => v && setRecorte(v as RangoHorario)}
+          aria-label="Recorte de la imagen"
+          className={sheet ? "mb-1 ml-[60px] h-10" : "h-8 shrink-0"}
+        >
+          <SwitcherItem
+            value="mis-horas"
+            className={sheet ? "px-3 text-[13px]" : "px-2 text-xs"}
+          >
+            Mis horas
+          </SwitcherItem>
+          <SwitcherItem
+            value="completo"
+            className={sheet ? "px-3 text-[13px]" : "px-2 text-xs"}
+          >
+            Día completo
+          </SwitcherItem>
+        </Switcher>
+      </div>
+    </div>
+  );
+
+  const renderFooter = (sheet: boolean) => (
+    <>
+      {editandoFechas ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!draftValido) return;
+            setFechasGuardadas((prev) => ({
+              ...prev,
+              [semestreId]: { inicio: draft.inicio, fin: draft.fin },
+            }));
+            setEditandoFechas(false);
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <label htmlFor={desdeId} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              Primera clase
+              <input
+                id={desdeId}
+                type="date"
+                value={draft.inicio}
+                onChange={(e) => setDraft((d) => ({ ...d, inicio: e.target.value }))}
+                className={cn(
+                  "rounded-md border border-input bg-background px-2 tabular-nums text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  sheet ? "h-11 text-base" : "h-8 text-sm",
+                )}
+              />
+            </label>
+            <label htmlFor={hastaId} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              Última clase
+              <input
+                id={hastaId}
+                type="date"
+                value={draft.fin}
+                onChange={(e) => setDraft((d) => ({ ...d, fin: e.target.value }))}
+                className={cn(
+                  "rounded-md border border-input bg-background px-2 tabular-nums text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  sheet ? "h-11 text-base" : "h-8 text-sm",
+                )}
+              />
+            </label>
+          </div>
+          {!draftValido && draft.inicio && draft.fin && (
+            <p className="text-xs text-destructive">
+              La última clase tiene que ser después de la primera.
+            </p>
+          )}
+          <div className="flex items-center justify-between">
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-0 text-muted-foreground"
+              disabled={!fechasPropias}
+              onClick={() => {
+                setFechasGuardadas((prev) => {
+                  const next = { ...prev };
+                  delete next[semestreId];
+                  return next;
+                });
+                setEditandoFechas(false);
+              }}
+            >
+              Usar las del cuatrimestre
+            </Button>
+            <div className="flex gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditandoFechas(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" variant="outline" size="sm" disabled={!draftValido}>
+                Guardar
+              </Button>
+            </div>
+          </div>
+        </form>
+      ) : (
+        <p className="flex items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
+          <span>
+            Se repite cada semana del{" "}
+            <b className="font-semibold tabular-nums text-foreground">
+              {formatFechaCorta(fechas.inicio)}
+            </b>{" "}
+            al{" "}
+            <b className="font-semibold tabular-nums text-foreground">
+              {formatFechaCorta(fechas.fin)}
+            </b>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft({
+                inicio: fechaToIso(fechas.inicio),
+                fin: fechaToIso(fechas.fin),
+              });
+              setEditandoFechas(true);
+            }}
+            className="shrink-0 rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            Cambiar fechas
+          </button>
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={alarmaId} className="text-[13px] font-medium">
+          Aviso 15 min antes de cada clase
+        </label>
+        <button
+          id={alarmaId}
+          type="button"
+          role="switch"
+          aria-checked={alarma}
+          onClick={() => setAlarma(!alarma)}
+          className={cn(
+            "relative h-5 w-8.5 shrink-0 rounded-full outline-none transition-colors motion-reduce:transition-none",
+            "focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            alarma ? "bg-foreground" : "bg-input",
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute left-0.5 top-0.5 size-4 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none",
+              alarma && "translate-x-3.5",
+            )}
+          />
+        </button>
+      </div>
+    </>
+  );
+
+  const resumen = `${materias.length} ${materias.length === 1 ? "materia" : "materias"} · ${clases} ${clases === 1 ? "clase" : "clases"} por semana`;
+
+  const importDialog = (
+    <CalendarImportDialog
+      target={importTarget}
+      fileName={fileName}
+      clases={clases}
+      fechas={fechas}
+      onDownloadAgain={descargar}
+      onBack={() => {
+        setImportTarget(null);
+        setOpen(true);
+      }}
+      onClose={() => setImportTarget(null)}
+    />
+  );
+
+  if (asSheet) {
+    return (
+      <>
+        <BottomSheet
+          open={open}
+          onOpenChange={setOpen}
+          title={`Exportar ${profileName}`}
+          description={resumen}
+          footer={
+            <div className="flex flex-col gap-2.5">{renderFooter(true)}</div>
+          }
+          footerClassName="bg-muted/40"
+        >
+          {renderOptions(true)}
+        </BottomSheet>
+        {importDialog}
+      </>
+    );
+  }
+
   return (
     <>
-      <Popover
-        open={open}
-        onOpenChange={(o) => {
-          setOpen(o);
-          if (!o) setEditandoFechas(false);
-        }}
-      >
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           {iconOnly ? (
             <Button
@@ -189,210 +475,19 @@ export default function ExportMenu({
               Exportar {profileName}
             </h2>
             <p className="text-[12.5px] tabular-nums text-muted-foreground">
-              {materias.length} {materias.length === 1 ? "materia" : "materias"}{" "}
-              · {clases} {clases === 1 ? "clase" : "clases"} por semana
+              {resumen}
             </p>
           </div>
 
-          <div className="px-2 py-1.5">
-            <h3 className={sectionTitle}>Agregar a tu calendario</h3>
-            <MenuRow
-              icon={CalendarPlus}
-              title="Google Calendar"
-              description="Descarga el archivo y te lleva a Importar"
-              onClick={() => exportarA("google")}
-            />
-            <MenuRow
-              icon={Smartphone}
-              title="Apple Calendar"
-              description="Se abre directo en Calendario (Mac, iPhone)"
-              onClick={() => exportarA("apple")}
-            />
-            <MenuRow
-              icon={Mail}
-              title="Outlook"
-              description="Outlook.com o la app de escritorio"
-              onClick={() => exportarA("outlook")}
-            />
-
-            <h3 className={cn(sectionTitle, "pt-3")}>Descargar</h3>
-            <MenuRow
-              icon={FileDown}
-              title="Archivo .ics"
-              description="Para cualquier otra app de calendario"
-              onClick={() => exportarA("ics")}
-            />
-            <div className="flex items-center gap-2 pr-1">
-              <div className="min-w-0 flex-1">
-                <MenuRow
-                  icon={ImageIcon}
-                  title="Imagen PNG"
-                  description="Para compartir o de fondo de pantalla"
-                  onClick={() => {
-                    setOpen(false);
-                    onExportPng(recorte === "completo" ? "completo" : "recortado");
-                  }}
-                />
-              </div>
-              <Switcher
-                type="single"
-                value={recorte}
-                onValueChange={(v) => v && setRecorte(v as RangoHorario)}
-                aria-label="Recorte de la imagen"
-                className="h-8 shrink-0"
-              >
-                <SwitcherItem value="mis-horas" className="px-2 text-xs">
-                  Mis horas
-                </SwitcherItem>
-                <SwitcherItem value="completo" className="px-2 text-xs">
-                  Día completo
-                </SwitcherItem>
-              </Switcher>
-            </div>
-          </div>
+          {renderOptions(false)}
 
           <div className="flex flex-col gap-2.5 border-t border-border bg-muted/40 px-4 py-3">
-            {editandoFechas ? (
-              <form
-                className="flex flex-col gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!draftValido) return;
-                  setFechasGuardadas((prev) => ({
-                    ...prev,
-                    [semestreId]: { inicio: draft.inicio, fin: draft.fin },
-                  }));
-                  setEditandoFechas(false);
-                }}
-              >
-                <div className="grid grid-cols-2 gap-2">
-                  <label htmlFor={desdeId} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-                    Primera clase
-                    <input
-                      id={desdeId}
-                      type="date"
-                      value={draft.inicio}
-                      onChange={(e) => setDraft((d) => ({ ...d, inicio: e.target.value }))}
-                      className="h-8 rounded-md border border-input bg-background px-2 text-sm tabular-nums text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    />
-                  </label>
-                  <label htmlFor={hastaId} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-                    Última clase
-                    <input
-                      id={hastaId}
-                      type="date"
-                      value={draft.fin}
-                      onChange={(e) => setDraft((d) => ({ ...d, fin: e.target.value }))}
-                      className="h-8 rounded-md border border-input bg-background px-2 text-sm tabular-nums text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    />
-                  </label>
-                </div>
-                {!draftValido && draft.inicio && draft.fin && (
-                  <p className="text-xs text-destructive">
-                    La última clase tiene que ser después de la primera.
-                  </p>
-                )}
-                <div className="flex items-center justify-between">
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto px-0 text-muted-foreground"
-                    disabled={!fechasPropias}
-                    onClick={() => {
-                      setFechasGuardadas((prev) => {
-                        const next = { ...prev };
-                        delete next[semestreId];
-                        return next;
-                      });
-                      setEditandoFechas(false);
-                    }}
-                  >
-                    Usar las del cuatrimestre
-                  </Button>
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setEditandoFechas(false)}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button type="submit" variant="outline" size="sm" disabled={!draftValido}>
-                      Guardar
-                    </Button>
-                  </div>
-                </div>
-              </form>
-            ) : (
-              <p className="flex items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
-                <span>
-                  Se repite cada semana del{" "}
-                  <b className="font-semibold tabular-nums text-foreground">
-                    {formatFechaCorta(fechas.inicio)}
-                  </b>{" "}
-                  al{" "}
-                  <b className="font-semibold tabular-nums text-foreground">
-                    {formatFechaCorta(fechas.fin)}
-                  </b>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraft({
-                      inicio: fechaToIso(fechas.inicio),
-                      fin: fechaToIso(fechas.fin),
-                    });
-                    setEditandoFechas(true);
-                  }}
-                  className="shrink-0 rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  Cambiar fechas
-                </button>
-              </p>
-            )}
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor={alarmaId} className="text-[13px] font-medium">
-                Aviso 15 min antes de cada clase
-              </label>
-              <button
-                id={alarmaId}
-                type="button"
-                role="switch"
-                aria-checked={alarma}
-                onClick={() => setAlarma(!alarma)}
-                className={cn(
-                  "relative h-5 w-8.5 shrink-0 rounded-full outline-none transition-colors motion-reduce:transition-none",
-                  "focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  alarma ? "bg-foreground" : "bg-input",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute left-0.5 top-0.5 size-4 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none",
-                    alarma && "translate-x-3.5",
-                  )}
-                />
-              </button>
-            </div>
+            {renderFooter(false)}
           </div>
         </PopoverContent>
       </Popover>
 
-      <CalendarImportDialog
-        target={importTarget}
-        fileName={fileName}
-        clases={clases}
-        fechas={fechas}
-        onDownloadAgain={descargar}
-        onBack={() => {
-          setImportTarget(null);
-          setOpen(true);
-        }}
-        onClose={() => setImportTarget(null)}
-      />
+      {importDialog}
     </>
   );
 }
