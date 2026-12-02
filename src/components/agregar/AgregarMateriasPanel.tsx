@@ -78,6 +78,12 @@ export default function AgregarMateriasPanel({
   const [anio, setAnio] = useState<AnioChip | undefined>(undefined);
   const [marcadas, setMarcadas] = useState<MateriaByComisionDTO[]>([]);
   const [enfocada, setEnfocada] = useState<MateriaByComisionDTO | null>(null);
+  // Con un filtro elegido los chips se resumen en una línea, para que los
+  // resultados tengan lugar; "Cambiar" los vuelve a mostrar.
+  const [editandoFiltro, setEditandoFiltro] = useState(false);
+  const filtrosRef = useRef<HTMLDivElement>(null);
+  const cambiarRef = useRef<HTMLButtonElement>(null);
+  const focoPendiente = useRef<"cambiar" | "chips" | null>(null);
 
   const { comisiones, fetchComisiones, error: comisionesError } = useComisiones();
   const {
@@ -117,7 +123,28 @@ export default function AgregarMateriasPanel({
     setFiltro(null);
     setAnio(undefined);
     setMarcadas([]);
+    setEditandoFiltro(false);
   }, [planId, fetchComisiones, fetchMateriasByPlanId]);
+
+  // El control que tenía el foco desaparece al resumir o expandir los
+  // filtros: el foco pasa al que ocupa su lugar.
+  useEffect(() => {
+    const destino = focoPendiente.current;
+    focoPendiente.current = null;
+    if (destino === "cambiar") cambiarRef.current?.focus();
+    else if (destino === "chips") {
+      filtrosRef.current
+        ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+        ?.focus();
+    }
+  }, [editandoFiltro, filtro]);
+
+  const elegirFiltro = (f: NonNullable<Filtro>) => {
+    setFiltro(f);
+    setQuery("");
+    setEditandoFiltro(false);
+    focoPendiente.current = "cambiar";
+  };
 
   const comisionesOrdenadas = useMemo(
     () => sortComisiones(comisiones ?? []),
@@ -353,6 +380,19 @@ export default function AgregarMateriasPanel({
   }
 
   const cargandoCatalogo = !comisiones && !materiasDelPlan.length;
+  const hayTexto = query.trim() !== "";
+  const mostrarChips = !hayTexto && (filtro === null || editandoFiltro);
+  const resumenFiltro =
+    filtro === null
+      ? null
+      : [
+          anio === undefined ? null : anio === null ? "Otras" : `${anio}°`,
+          "comisionId" in filtro
+            ? `Comisión ${comisionesOrdenadas.find((c) => c.id === filtro.comisionId)?.nombre ?? ""}`
+            : "Todas las comisiones",
+        ]
+          .filter(Boolean)
+          .join(" · ");
 
   return (
     <form
@@ -366,13 +406,25 @@ export default function AgregarMateriasPanel({
         </PanelHeader>
       )}
 
-      <div className="flex shrink-0 flex-col gap-3.5 px-4 pb-3.5">
-        <div>
-          <label
-            htmlFor={inputId}
-            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground"
+      <div className="flex shrink-0 flex-col gap-3 px-4 pb-3.5">
+        <p className="-mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+          <span className="min-w-0 truncate">
+            {carreraPlan.carreraNombre} · {carreraPlan.planNombre}
+          </span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => setEligiendoCarrera(true)}
+            aria-label={`Cambiar carrera (${carreraPlan.carreraNombre} · ${carreraPlan.planNombre})`}
+            className="shrink-0 rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            Buscar
+            Cambiar
+          </button>
+        </p>
+
+        <div>
+          <label htmlFor={inputId} className="sr-only">
+            Buscar materia o comisión
           </label>
           <div className="flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -394,75 +446,87 @@ export default function AgregarMateriasPanel({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
-          <span className="h-px flex-1 bg-border" />o filtrá
-          <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setEligiendoCarrera(true)}
-          className="flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none"
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Carrera · plan
+        {/* Con texto escrito manda la búsqueda, y con un filtro elegido los
+            chips se resumen: si no, ocupan el lugar de los resultados (a
+            1280×720 dejaban ver tres). */}
+        {!hayTexto && !mostrarChips && resumenFiltro && (
+          <div className="flex h-9 items-center gap-1 rounded-lg bg-muted pl-3 pr-1">
+            <span className="min-w-0 flex-1 truncate text-[13px]">
+              <span className="text-muted-foreground">Filtro: </span>
+              <span className="font-semibold tabular-nums">{resumenFiltro}</span>
             </span>
-            <span className="truncate text-sm font-medium">
-              {carreraPlan.carreraNombre} · {carreraPlan.planNombre}
-            </span>
-          </span>
-          <span className="text-[13px] font-medium text-muted-foreground">
-            Cambiar
-          </span>
-        </button>
-
-        {/* Con texto escrito manda la búsqueda: los chips sólo ocuparían el
-            lugar de los resultados (a 1280×720 dejaban ver tres). */}
-        {!query.trim() && anios.length > 0 && (
-          <ChipGroup label="Año">
-            {anios.map((a) => (
-              <Chip
-                key={String(a)}
-                pressed={anio === a}
-                onClick={() => {
-                  setAnio(a);
-                  setFiltro(null);
-                  setQuery("");
-                }}
-              >
-                {a === null ? "Otras" : `${a}°`}
-              </Chip>
-            ))}
-          </ChipGroup>
-        )}
-
-        {!query.trim() && comisionesDelAnio.length > 0 && (
-          <ChipGroup label="Comisión">
-            <Chip
-              pressed={!query && filtro !== null && "todas" in filtro}
+            <Button
+              ref={cambiarRef}
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2.5 text-[13px]"
               onClick={() => {
-                setFiltro({ anio: anio ?? null, todas: true });
-                setQuery("");
+                setEditandoFiltro(true);
+                focoPendiente.current = "chips";
               }}
             >
-              Todas
-            </Chip>
-            {comisionesDelAnio.map((c) => (
-              <Chip
-                key={c.id}
-                pressed={
-                  !query && filtro !== null && "comisionId" in filtro && filtro.comisionId === c.id
-                }
-                onClick={() => {
-                  setFiltro({ comisionId: c.id });
-                  setQuery("");
-                }}
-              >
-                {c.nombre}
-              </Chip>
-            ))}
-          </ChipGroup>
+              Cambiar
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              shape="circle"
+              className="size-7"
+              aria-label="Quitar filtro"
+              onClick={() => {
+                setFiltro(null);
+                focoPendiente.current = "chips";
+              }}
+            >
+              <X />
+            </Button>
+          </div>
+        )}
+
+        {mostrarChips && (anios.length > 0 || comisionesDelAnio.length > 0) && (
+          <div ref={filtrosRef} className="flex flex-col gap-3">
+            {anios.length > 0 && (
+              <ChipGroup label="Año">
+                {anios.map((a) => (
+                  <Chip
+                    key={String(a)}
+                    pressed={anio === a}
+                    onClick={() => {
+                      setAnio(a);
+                      setFiltro(null);
+                      setQuery("");
+                    }}
+                  >
+                    {a === null ? "Otras" : `${a}°`}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            )}
+
+            {comisionesDelAnio.length > 0 && (
+              <ChipGroup label="Comisión">
+                <Chip
+                  pressed={filtro !== null && "todas" in filtro}
+                  onClick={() => elegirFiltro({ anio: anio ?? null, todas: true })}
+                >
+                  Todas
+                </Chip>
+                {comisionesDelAnio.map((c) => (
+                  <Chip
+                    key={c.id}
+                    pressed={
+                      filtro !== null && "comisionId" in filtro && filtro.comisionId === c.id
+                    }
+                    onClick={() => elegirFiltro({ comisionId: c.id })}
+                  >
+                    {c.nombre}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            )}
+          </div>
         )}
         {cargandoCatalogo && (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
