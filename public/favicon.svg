@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 4 180 180">
+  <style>
+    .ink { color: #22252f; }
+    @media (prefers-color-scheme: dark) { .ink { color: #f3f4f7; } }
+  </style>
+  <g class="ink">
+    <path fill="currentColor" d="M70,96 C56,66 54,24 68,12 C82,2 96,40 98,84 Z"/>
+    <path fill="currentColor" d="M104,84 C108,46 124,14 142,14 C160,16 148,58 130,96 Z"/>
+    <path fill="currentColor" fill-rule="evenodd" d="M154.52,123.97 Q158.00,130.00 154.52,136.03 L132.48,174.20 Q129.00,180.23 122.04,180.23 L77.96,180.23 Q71.00,180.23 67.52,174.20 L45.48,136.03 Q42.00,130.00 45.48,123.97 L67.52,85.80 Q71.00,79.77 77.96,79.77 L122.04,79.77 Q129.00,79.77 132.48,85.80 Z M71.00,130.00 a29,29 0 1,0 58,0 a29,29 0 1,0 -58,0Z"/>
+    <path d="M100,130 L100,112 M100,130 L114,134" stroke="currentColor" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <circle cx="100" cy="130" r="5" fill="currentColor"/>
+  </g>
+</svg>
