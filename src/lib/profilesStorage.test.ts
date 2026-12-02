@@ -167,7 +167,6 @@ describe("parseProfilesStorage (v3)", () => {
         "Análisis Matemático I": {
           color: "indigo",
           nombreCorto: "AM1",
-          oculta: true,
         },
       },
     };
@@ -193,7 +192,7 @@ describe("parseProfilesStorage (v3)", () => {
             {
               ...createProfile("a", "1C"),
               overrides: {
-                A: { color: "fucsia", nombreCorto: 42, oculta: "sí" },
+                A: { color: "fucsia", nombreCorto: 42 },
                 B: { color: "green", nombreCorto: "  Algo  " },
                 C: "no es un objeto",
               },

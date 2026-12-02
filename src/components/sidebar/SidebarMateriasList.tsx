@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EyeOff, MoreHorizontal, Search, Trash2 } from "lucide-react";
+import { MoreHorizontal, Search, Trash2 } from "lucide-react";
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
 import { getEventSwatch } from "@/lib/eventColors";
 import { getDiasResumen } from "@/lib/schedule";
@@ -24,7 +24,6 @@ const normalize = (text: string) =>
 interface SidebarMateriasListProps {
   materias: MateriaByComisionDTO[];
   colorOf: (materia: MateriaByComisionDTO) => string;
-  isHidden?: (materia: MateriaByComisionDTO) => boolean;
   /** Materia con la configuración abierta: su fila queda marcada. */
   activeMateria?: string | null;
   onOpenOptions: (materia: MateriaByComisionDTO, anchor: HTMLElement) => void;
@@ -34,7 +33,6 @@ interface SidebarMateriasListProps {
 export default function SidebarMateriasList({
   materias,
   colorOf,
-  isHidden,
   activeMateria,
   onOpenOptions,
   onRemoveAll,
@@ -131,7 +129,6 @@ export default function SidebarMateriasList({
           ) : (
             <ul className="flex flex-col">
               {visible.map((materia) => {
-                const hidden = isHidden?.(materia) ?? false;
                 const active = activeMateria === materia.materiaNombre;
                 const dias = getDiasResumen(materia);
                 return (
@@ -155,17 +152,11 @@ export default function SidebarMateriasList({
                         className={cn(
                           "size-2.5 shrink-0 rounded-[3px]",
                           getEventSwatch(colorOf(materia)),
-                          hidden && "opacity-40",
                         )}
                       />
                       {compact ? (
                         <>
-                          <span
-                            className={cn(
-                              "min-w-0 flex-1 truncate text-[13px] font-medium",
-                              hidden && "text-muted-foreground",
-                            )}
-                          >
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                             {materia.materiaNombre}
                           </span>
                           <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground group-hover:hidden group-focus-visible:hidden group-aria-expanded:hidden">
@@ -174,12 +165,7 @@ export default function SidebarMateriasList({
                         </>
                       ) : (
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span
-                            className={cn(
-                              "truncate text-[13px] font-medium",
-                              hidden && "text-muted-foreground",
-                            )}
-                          >
+                          <span className="truncate text-[13px] font-medium">
                             {materia.materiaNombre}
                           </span>
                           <span className="truncate text-[11.5px] text-muted-foreground">
@@ -187,12 +173,6 @@ export default function SidebarMateriasList({
                             {dias && ` · ${dias}`}
                           </span>
                         </span>
-                      )}
-                      {hidden && (
-                        <EyeOff
-                          className="size-3.5 shrink-0 text-muted-foreground"
-                          aria-label="Oculta del calendario"
-                        />
                       )}
                       <span
                         aria-hidden="true"

@@ -39,7 +39,6 @@ interface ExportMenuProps {
   /** En la barra contraída sólo entra el ícono. */
   iconOnly?: boolean;
   profileName: string;
-  /** Las que se exportan: las ocultas no van. */
   materias: MateriaByComisionDTO[];
   semestreId: number;
   onExportPng: (strategy: "recortado" | "completo") => void;

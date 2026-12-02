@@ -119,7 +119,6 @@ export const sanitizeOverrides = (
     if (typeof o.nombreCorto === "string" && o.nombreCorto.trim()) {
       override.nombreCorto = o.nombreCorto.trim().slice(0, NOMBRE_CORTO_MAX);
     }
-    if (o.oculta === true) override.oculta = true;
     if (Object.keys(override).length > 0) result[materia] = override;
   }
   return result;

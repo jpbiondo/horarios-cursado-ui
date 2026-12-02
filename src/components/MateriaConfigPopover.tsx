@@ -69,7 +69,6 @@ function ConfigBody({
   descriptionAs: React.ElementType;
 }) {
   const nombreId = useId();
-  const ocultaId = useId();
   const nombreHelpId = useId();
   const [nombreCorto, setNombreCorto] = useState(override?.nombreCorto ?? "");
   // Si cambia la materia (otro bloque con el popover abierto), el input sigue.
@@ -82,7 +81,6 @@ function ConfigBody({
     semestreId,
     seleccionadas,
   );
-  const oculta = override?.oculta ?? false;
 
   return (
     <>
@@ -208,31 +206,6 @@ function ConfigBody({
           </DropdownMenu>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor={ocultaId} className="text-[13.5px] font-medium">
-            Ocultar del calendario
-          </label>
-          <button
-            id={ocultaId}
-            type="button"
-            role="switch"
-            aria-checked={oculta}
-            onClick={() => onChangeOverride({ oculta: !oculta || undefined })}
-            className={cn(
-              "relative h-5 w-8.5 shrink-0 rounded-full outline-none transition-colors motion-reduce:transition-none",
-              "focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              oculta ? "bg-foreground" : "bg-input",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute left-0.5 top-0.5 size-4 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none",
-                oculta && "translate-x-3.5",
-              )}
-            />
-          </button>
-        </div>
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2">

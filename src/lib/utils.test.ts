@@ -247,12 +247,10 @@ describe("overrides de materia", () => {
     expect(despues.get("Física I")).toBe(antes.get("Física I"));
   });
 
-  it("aplica nombre corto y oculta al armar los eventos", () => {
-    const events = parseCarreraMateriasToEvents([a, b], {
+  it("aplica el nombre corto al armar los eventos", () => {
+    const events = parseCarreraMateriasToEvents([a], {
       Álgebra: { nombreCorto: "Alg" },
-      "Física I": { oculta: true },
     });
-    expect(events).toHaveLength(1);
     expect(events[0].shortTitle).toBe("Alg");
     expect(events[0].customShortTitle).toBe(true);
     expect(events[0].materiaNombre).toBe("Álgebra");

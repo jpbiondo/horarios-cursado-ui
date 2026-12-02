@@ -113,35 +113,26 @@ function ScheduleEstudiante() {
     (m: MateriaByComisionDTO) => colorMap.get(m.materiaNombre) ?? "blue",
     [colorMap],
   );
-  const isHidden = useCallback(
-    (m: MateriaByComisionDTO) => overrides[m.materiaNombre]?.oculta ?? false,
-    [overrides],
-  );
-  // Las ocultas siguen en el horario pero no se dibujan ni cuentan para el rango.
-  const materiasVisibles = useMemo(
-    () => materiasSeleccionadas.filter((m) => !isHidden(m)),
-    [materiasSeleccionadas, isHidden],
-  );
 
   const events = useMemo(
     () => parseCarreraMateriasToEvents(materiasSeleccionadas, overrides),
     [materiasSeleccionadas, overrides],
   );
   const range = useMemo(
-    () => getHourRange(materiasVisibles, rango),
-    [materiasVisibles, rango],
+    () => getHourRange(materiasSeleccionadas, rango),
+    [materiasSeleccionadas, rango],
   );
   const exportRangeCropped = useMemo(
-    () => getHourRange(materiasVisibles, "mis-horas"),
-    [materiasVisibles],
+    () => getHourRange(materiasSeleccionadas, "mis-horas"),
+    [materiasSeleccionadas],
   );
   const exportRangeFull = useMemo(
-    () => getHourRange(materiasVisibles, "completo"),
-    [materiasVisibles],
+    () => getHourRange(materiasSeleccionadas, "completo"),
+    [materiasSeleccionadas],
   );
 
   const summary = hasSelectedMaterias
-    ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasVisibles))} de cursado`
+    ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasSeleccionadas))} de cursado`
     : "Todavía no agregaste materias";
 
   const handleExportPng = async (strategy: "recortado" | "completo") => {
@@ -183,7 +174,7 @@ function ScheduleEstudiante() {
     if (materia) setConfig({ materia, anchor: anchor ?? null });
   };
 
-  // Si el bloque desde el que se abrió desaparece (se ocultó, cambió de
+  // Si el bloque desde el que se abrió desaparece (cambió de
   // comisión), el popover se re-ancla a la fila de la lista.
   useEffect(() => {
     if (!config?.anchor || config.anchor.isConnected) return;
@@ -191,7 +182,7 @@ function ScheduleEstudiante() {
       `aside [data-materia-anchor="${CSS.escape(config.materia.materiaNombre)}"]`,
     );
     setConfig(row ? { ...config, anchor: row } : null);
-    // El bloque desaparece cuando cambian los eventos (ocultar, cambiar de
+    // El bloque desaparece cuando cambian los eventos (cambiar de
     // comisión); recién ahí hay que mirar si el ancla sigue en el documento.
   }, [config, events]);
 
@@ -321,7 +312,6 @@ function ScheduleEstudiante() {
     <SidebarMateriasList
       materias={materiasSeleccionadas}
       colorOf={colorOf}
-      isHidden={isHidden}
       activeMateria={config?.materia.materiaNombre ?? null}
       onOpenOptions={openConfig}
       onRemoveAll={removeAll}
@@ -332,7 +322,7 @@ function ScheduleEstudiante() {
     <ExportMenu
       iconOnly={iconOnly}
       profileName={activeProfile?.name ?? "Perfil"}
-      materias={materiasVisibles}
+      materias={materiasSeleccionadas}
       semestreId={activeSemestreId}
       onExportPng={handleExportPng}
     />

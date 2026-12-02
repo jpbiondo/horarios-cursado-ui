@@ -197,7 +197,7 @@ export function useProfiles() {
   }, [updateActiveProfileMaterias]);
 
   /**
-   * Cambia color, nombre corto u ocultar de una materia. `undefined` en un
+   * Cambia color o nombre corto de una materia. `undefined` en un
    * campo lo vuelve al valor automático.
    */
   const setMateriaOverride = useCallback(

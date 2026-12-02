@@ -184,10 +184,10 @@ describe("useProfiles: configuración de materias", () => {
   it("volver un campo a automático lo saca del override", () => {
     const { result } = renderHook(() => useProfiles());
     act(() =>
-      result.current.setMateriaOverride("Análisis", { oculta: true }),
+      result.current.setMateriaOverride("Análisis", { nombreCorto: "AM" }),
     );
     act(() =>
-      result.current.setMateriaOverride("Análisis", { oculta: false }),
+      result.current.setMateriaOverride("Análisis", { nombreCorto: "" }),
     );
     expect(result.current.overrides).toEqual({});
   });

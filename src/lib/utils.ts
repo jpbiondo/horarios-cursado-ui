@@ -122,7 +122,6 @@ export const parseCarreraMateriasToEvents = (
 
   for (const materia of carreraMaterias) {
     const override = overrides[materia.materiaNombre];
-    if (override?.oculta) continue;
     const color = colorMap.get(materia.materiaNombre) ?? "blue";
     const shortTitle = getNombreCorto(materia, override);
     for (const horario of materia.horarios) {
