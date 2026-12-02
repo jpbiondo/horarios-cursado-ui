@@ -10,7 +10,7 @@ import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { CalendarSearch, ChevronDown, List, Plus, Share } from "lucide-react";
-import { LogoMark } from "./components/brand/Logo";
+import { LogoWordmark } from "./components/brand/Logo";
 import AgregarMateriasPanel from "./components/agregar/AgregarMateriasPanel";
 import WeeklySchedule from "./components/WeeklySchedule";
 import MobileDaySchedule, { DayStrip } from "./components/MobileDaySchedule";
@@ -55,6 +55,9 @@ import { MateriaByComisionDTO } from "./types/MateriaByComisionDTO";
 import { EventColor } from "./lib/eventColors";
 import { restaurarHorarios } from "./lib/personalizada";
 import { readCarreraPlan } from "./lib/carreraPlan";
+
+/** Caracteres del nombre del perfil en la barra superior de mobile. */
+const PERFIL_MAX_CHARS = 20;
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isRango = (v: unknown): v is RangoHorario =>
@@ -166,6 +169,13 @@ function ScheduleEstudiante() {
     [materiasSeleccionadas],
   );
 
+  // En la barra de mobile el nombre del perfil comparte lugar con el logo:
+  // hasta 20 caracteres, y el resto con puntos suspensivos.
+  const nombrePerfil = activeProfile?.name ?? "Perfil";
+  const nombrePerfilCorto =
+    nombrePerfil.length > PERFIL_MAX_CHARS
+      ? `${nombrePerfil.slice(0, PERFIL_MAX_CHARS).trimEnd()}…`
+      : nombrePerfil;
   const semestreLabel = SEMESTRES.find((x) => x.id === activeSemestreId)?.label;
 
   const summary = hasSelectedMaterias
@@ -472,11 +482,11 @@ function ScheduleEstudiante() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile: logo y perfil, nada más. */}
-        <div className="flex h-[60px] shrink-0 items-center gap-1.5 px-3 lg:hidden">
-          <LogoMark className="h-8 text-foreground" />
+        <div className="flex h-[60px] shrink-0 items-center gap-2 pl-4 pr-2 lg:hidden">
+          <LogoWordmark className="h-5 text-foreground" />
           <Button
             variant="ghost"
-            className="h-11 min-w-0 gap-2 px-2.5 touch-manipulation"
+            className="ml-auto h-11 min-w-0 shrink gap-1.5 px-2.5 touch-manipulation"
             aria-haspopup="dialog"
             aria-expanded={perfilOpen}
             aria-label={`Perfil ${activeProfile?.name ?? ""}${semestreLabel ? `, ${semestreLabel}` : ""}. Cambiar perfil`}
@@ -484,7 +494,7 @@ function ScheduleEstudiante() {
           >
             <span className="flex min-w-0 flex-col items-start">
               <span className="max-w-full truncate text-sm font-semibold leading-tight tracking-[-0.011em]">
-                {activeProfile?.name ?? "Perfil"}
+                {nombrePerfilCorto}
               </span>
               <span className="max-w-full truncate text-xs font-normal leading-tight text-muted-foreground">
                 {semestreLabel}
