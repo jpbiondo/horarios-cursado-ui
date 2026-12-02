@@ -1,5 +1,5 @@
 import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
-import logo from "@/assets/logo.png";
+import { LogoLockup, LogoMark } from "../brand/Logo";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "../ui/ThemeToggle";
@@ -37,10 +37,11 @@ export default function AppSidebar({
       <aside
         aria-label="Barra lateral"
         className={cn(
-          "flex w-14 shrink-0 flex-col items-center gap-2 border-r border-border bg-sidebar py-3",
+          "flex w-14 shrink-0 flex-col items-center gap-2 border-r border-border bg-sidebar py-3 [--logo-paper:var(--sidebar)]",
           className,
         )}
       >
+        <LogoMark title="Horarios UTN" className="mb-1 size-9 text-foreground" />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -84,7 +85,7 @@ export default function AppSidebar({
     <aside
       aria-label="Barra lateral"
       className={cn(
-        "flex shrink-0 flex-col bg-sidebar p-3",
+        "flex shrink-0 flex-col bg-sidebar p-3 [--logo-paper:var(--sidebar)]",
         variant === "desktop" && "border-r border-border",
         variant === "sheet" && "h-full",
         className,
@@ -92,11 +93,7 @@ export default function AppSidebar({
       style={variant === "desktop" ? { width: SIDEBAR_WIDTH_PX } : undefined}
     >
       <div className="flex items-center justify-between pb-2.5 pl-1">
-        <img
-          src={logo}
-          alt="Horarios UTN"
-          className="block h-11 w-auto dark:invert"
-        />
+        <LogoLockup />
         {variant === "desktop" && (
           <Button
             variant="ghost"

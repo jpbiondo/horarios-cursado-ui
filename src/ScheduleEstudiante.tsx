@@ -3,7 +3,7 @@ import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { CalendarSearch, Menu, Plus } from "lucide-react";
-import logo from "./assets/logo.png";
+import { LogoLockup } from "./components/brand/Logo";
 import AgregarMateriasPanel from "./components/agregar/AgregarMateriasPanel";
 import WeeklySchedule from "./components/WeeklySchedule";
 import MobileWeeklySchedule from "./components/MobileWeeklySchedule";
@@ -390,7 +390,7 @@ function ScheduleEstudiante() {
           >
             <Menu />
           </Button>
-          <img src={logo} alt="Horarios UTN" className="h-10 dark:invert" />
+          <LogoLockup className="[--logo-paper:var(--background)]" />
         </div>
 
         <main className="flex min-h-0 flex-1 flex-col px-4 pb-4 lg:px-6">
