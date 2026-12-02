@@ -245,7 +245,7 @@ function ConfigBody({
         >
           Quitar del horario
         </Button>
-        <span className="whitespace-nowrap text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Los cambios se guardan solos
         </span>
       </div>
