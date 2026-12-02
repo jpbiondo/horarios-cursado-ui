@@ -203,21 +203,6 @@ describe("useProfiles: configuración de materias", () => {
     expect(result.current.overrides).toEqual({});
   });
 
-  it("cambia de comisión sin mover la materia de lugar", () => {
-    const { result } = renderHook(() => useProfiles());
-    const a = materia("A");
-    const b = materia("B");
-    act(() => result.current.pushManyToMateriasSeleccionadas([a, b]));
-    act(() =>
-      result.current.cambiarComision(a, { ...a, comisionNombre: "1K2" }),
-    );
-    expect(
-      result.current.materiasSeleccionadas.map(
-        (m) => `${m.materiaNombre} ${m.comisionNombre}`,
-      ),
-    ).toEqual(["A 1K2", "B 1K1"]);
-  });
-
   it("deshacer después de otros cambios no los pisa", () => {
     const { result } = renderHook(() => useProfiles());
     const a = materia("A");

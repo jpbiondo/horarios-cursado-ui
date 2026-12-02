@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Check, ChevronDown, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
 import { MateriaOverride } from "@/types/Profile";
 import { formatHorarios } from "@/lib/schedule";
@@ -12,7 +12,6 @@ import {
   getEventRing,
 } from "@/lib/eventColors";
 import { NOMBRE_CORTO_MAX } from "@/lib/profilesStorage";
-import { useComisionesAlternativas } from "@/hooks/useComisionesAlternativas";
 import { Button } from "./ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "./ui/popover";
 import {
@@ -21,13 +20,6 @@ import {
   SheetDescription,
   SheetTitle,
 } from "./ui/sheet";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
 
 interface MateriaConfigPopoverProps {
   materia: MateriaByComisionDTO | null;
@@ -41,11 +33,8 @@ interface MateriaConfigPopoverProps {
   /** Color con el que se está dibujando (elegido o automático). */
   color: string;
   override: MateriaOverride | undefined;
-  semestreId: number;
-  seleccionadas: MateriaByComisionDTO[];
   onClose: () => void;
   onChangeOverride: (patch: Partial<MateriaOverride>) => void;
-  onChangeComision: (nueva: MateriaByComisionDTO) => void;
   onRemove: (materia: MateriaByComisionDTO) => void;
 }
 
@@ -56,10 +45,7 @@ function ConfigBody({
   materia,
   color,
   override,
-  semestreId,
-  seleccionadas,
   onChangeOverride,
-  onChangeComision,
   onRemove,
   titleAs: Title,
   descriptionAs: Description,
@@ -75,12 +61,6 @@ function ConfigBody({
   useEffect(() => {
     setNombreCorto(override?.nombreCorto ?? "");
   }, [materia.materiaNombre, override?.nombreCorto]);
-
-  const { alternativas, loading, sinPlan } = useComisionesAlternativas(
-    materia,
-    semestreId,
-    seleccionadas,
-  );
 
   return (
     <>
@@ -154,57 +134,6 @@ function ConfigBody({
           </p>
         </div>
 
-        <div>
-          <span className={sectionLabel}>Comisión</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                disabled={!loading && alternativas.length === 0}
-                className="group flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-2.5 text-left text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-background motion-reduce:transition-none"
-                aria-label={`Comisión ${materia.comisionNombre}. Cambiar de comisión`}
-              >
-                {materia.comisionNombre}
-                <span className="flex items-center gap-1.5 text-[12.5px] font-normal text-muted-foreground">
-                  {loading ? (
-                    <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-                  ) : sinPlan ? (
-                    "Elegí tu carrera para ver otras"
-                  ) : alternativas.length === 0 ? (
-                    "Ninguna otra entra"
-                  ) : alternativas.length === 1 ? (
-                    "1 más que entra"
-                  ) : (
-                    `${alternativas.length} más que entran`
-                  )}
-                  {alternativas.length > 0 && (
-                    <ChevronDown className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
-                  )}
-                </span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-(--radix-dropdown-menu-trigger-width)"
-            >
-              <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Entran en tu horario
-              </DropdownMenuLabel>
-              {alternativas.map((alt) => (
-                <DropdownMenuItem
-                  key={alt.comisionNombre}
-                  onSelect={() => onChangeComision(alt)}
-                  className="flex-col items-start gap-0"
-                >
-                  <span className="font-medium">{alt.comisionNombre}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {formatHorarios(alt)}
-                  </span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
 
       </div>
 

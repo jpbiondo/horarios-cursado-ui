@@ -221,16 +221,6 @@ export function useProfiles() {
     [updateActiveProfile],
   );
 
-  /** Reemplaza una materia por la misma en otra comisión, en el mismo lugar. */
-  const cambiarComision = useCallback(
-    (actual: MateriaByComisionDTO, nueva: MateriaByComisionDTO) => {
-      updateActiveProfileMaterias((prev) =>
-        prev.map((m) => (sameMateria(m, actual) ? nueva : m)),
-      );
-    },
-    [updateActiveProfileMaterias],
-  );
-
   const setActiveProfile = useCallback(
     (id: string) => {
       update((prev) => {
@@ -331,6 +321,5 @@ export function useProfiles() {
     renameProfile,
     duplicateProfile,
     setMateriaOverride,
-    cambiarComision,
   };
 }

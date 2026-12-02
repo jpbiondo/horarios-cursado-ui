@@ -52,7 +52,6 @@ function ScheduleEstudiante() {
     materiasSeleccionadas,
     overrides,
     setMateriaOverride,
-    cambiarComision,
     pushToMateriasSeleccionadas,
     pushManyToMateriasSeleccionadas,
     popFromMateriasSeleccionadas,
@@ -185,20 +184,6 @@ function ScheduleEstudiante() {
     // El bloque desaparece cuando cambian los eventos (cambiar de
     // comisión); recién ahí hay que mirar si el ancla sigue en el documento.
   }, [config, events]);
-
-  const changeComision = (
-    actual: MateriaByComisionDTO,
-    nueva: MateriaByComisionDTO,
-  ) => {
-    setConfig(null);
-    cambiarComision(actual, nueva);
-    toast(`${actual.materiaNombre}: pasaste a ${nueva.comisionNombre}`, {
-      action: {
-        label: "Deshacer",
-        onClick: () => cambiarComision(nueva, actual),
-      },
-    });
-  };
 
   const removeMateria = (materia: MateriaByComisionDTO) => {
     setConfig(null);
@@ -503,14 +488,9 @@ function ScheduleEstudiante() {
         asSheet={!isDesktop}
         color={config ? colorOf(config.materia) : "blue"}
         override={config ? overrides[config.materia.materiaNombre] : undefined}
-        semestreId={activeSemestreId}
-        seleccionadas={materiasSeleccionadas}
         onClose={() => setConfig(null)}
         onChangeOverride={(patch) =>
           config && setMateriaOverride(config.materia.materiaNombre, patch)
-        }
-        onChangeComision={(nueva) =>
-          config && changeComision(config.materia, nueva)
         }
         onRemove={removeMateria}
       />
