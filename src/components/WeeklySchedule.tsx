@@ -235,6 +235,8 @@ const WeeklySchedule = ({
                   <button
                     type="button"
                     key={`${event.materiaNombre}-${event.comisionNombre}-${event.startHour}-${i}`}
+                    data-materia-anchor={event.materiaNombre}
+                    aria-haspopup="dialog"
                     onClick={(e) => onEventClick?.(event, e.currentTarget)}
                     aria-label={`${event.materiaNombre}, ${event.comisionNombre ?? ""}, ${capitalize(day)} de ${event.startHour} a ${event.endHour}`}
                     className={cn(

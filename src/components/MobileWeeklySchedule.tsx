@@ -4,6 +4,7 @@ import { WEEKDAYS } from "../constants";
 import { parseCarreraMateriasToEvents } from "../lib/utils";
 import { getEventAccent, getEventSurface } from "../lib/eventColors";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
+import { MateriaOverride } from "../types/Profile";
 import { Badge } from "./ui/badge";
 
 const DAY_LABELS: Record<string, string> = {
@@ -18,17 +19,22 @@ const DAY_LABELS: Record<string, string> = {
 interface MobileWeeklyScheduleProps {
   selectedMaterias?: MateriaByComisionDTO[];
   containerRef?: React.Ref<HTMLDivElement>;
+  overrides?: Record<string, MateriaOverride>;
   onEventClick?: (event: CalendarEvent) => void;
 }
 
 export default function MobileWeeklySchedule({
   selectedMaterias,
   containerRef,
+  overrides,
   onEventClick,
 }: MobileWeeklyScheduleProps) {
 
   const eventsByDay = useMemo(() => {
-    const calendarEvents = parseCarreraMateriasToEvents(selectedMaterias || []);
+    const calendarEvents = parseCarreraMateriasToEvents(
+      selectedMaterias || [],
+      overrides,
+    );
     const map = new Map<string, typeof calendarEvents>();
     for (const event of calendarEvents) {
       if (!map.has(event.day)) map.set(event.day, []);
@@ -38,7 +44,7 @@ export default function MobileWeeklySchedule({
       arr.sort((a, b) => a.startHour.localeCompare(b.startHour));
     }
     return map;
-  }, [selectedMaterias]);
+  }, [selectedMaterias, overrides]);
 
   const isEmpty = !selectedMaterias?.length;
 

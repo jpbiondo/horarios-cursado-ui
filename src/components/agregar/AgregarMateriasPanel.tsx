@@ -23,25 +23,9 @@ import {
 } from "@/lib/agregar";
 import { formatDuration, formatHorarios, getWeeklyMinutes } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
+import { CARRERA_PLAN_KEY, CarreraPlan, isCarreraPlan } from "@/lib/carreraPlan";
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
 import { Button } from "../ui/button";
-
-export interface CarreraPlan {
-  carreraId: number;
-  carreraNombre: string;
-  planId: number;
-  planNombre: string;
-}
-
-export const CARRERA_PLAN_KEY = "horarios-carrera-plan";
-
-const isCarreraPlan = (v: unknown): v is CarreraPlan =>
-  typeof v === "object" &&
-  v !== null &&
-  typeof (v as CarreraPlan).carreraId === "number" &&
-  typeof (v as CarreraPlan).planId === "number" &&
-  typeof (v as CarreraPlan).carreraNombre === "string" &&
-  typeof (v as CarreraPlan).planNombre === "string";
 
 /** Cuántas materias distintas se piden a la vez al buscar por nombre. */
 const MAX_MATERIAS_POR_BUSQUEDA = 8;

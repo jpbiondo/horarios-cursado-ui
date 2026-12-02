@@ -1,5 +1,5 @@
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
-import { Profile } from "@/types/Profile";
+import { MateriaOverride, Profile } from "@/types/Profile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -102,6 +102,10 @@ export function useProfiles() {
     () => activeProfile?.materias ?? [],
     [activeProfile],
   );
+  const overrides = useMemo(
+    () => activeProfile?.overrides ?? {},
+    [activeProfile],
+  );
 
   const setActiveSemestreId = useCallback(
     (semestreId: number) => {
@@ -192,6 +196,41 @@ export function useProfiles() {
     updateActiveProfileMaterias(() => []);
   }, [updateActiveProfileMaterias]);
 
+  /**
+   * Cambia color, nombre corto u ocultar de una materia. `undefined` en un
+   * campo lo vuelve al valor automático.
+   */
+  const setMateriaOverride = useCallback(
+    (materiaNombre: string, patch: Partial<MateriaOverride>) => {
+      updateActiveProfile((p) => {
+        const merged: MateriaOverride = {
+          ...p.overrides[materiaNombre],
+          ...patch,
+        };
+        const clean = Object.fromEntries(
+          Object.entries(merged).filter(
+            ([, v]) => v !== undefined && v !== false && v !== "",
+          ),
+        ) as MateriaOverride;
+        const overrides = { ...p.overrides };
+        if (Object.keys(clean).length === 0) delete overrides[materiaNombre];
+        else overrides[materiaNombre] = clean;
+        return { ...p, overrides };
+      });
+    },
+    [updateActiveProfile],
+  );
+
+  /** Reemplaza una materia por la misma en otra comisión, en el mismo lugar. */
+  const cambiarComision = useCallback(
+    (actual: MateriaByComisionDTO, nueva: MateriaByComisionDTO) => {
+      updateActiveProfileMaterias((prev) =>
+        prev.map((m) => (sameMateria(m, actual) ? nueva : m)),
+      );
+    },
+    [updateActiveProfileMaterias],
+  );
+
   const setActiveProfile = useCallback(
     (id: string) => {
       update((prev) => {
@@ -279,6 +318,7 @@ export function useProfiles() {
     activeSemestreId,
     setActiveSemestreId,
     materiasSeleccionadas,
+    overrides,
     pushManyToMateriasSeleccionadas,
     pushToMateriasSeleccionadas,
     popFromMateriasSeleccionadas,
@@ -290,6 +330,7 @@ export function useProfiles() {
     deleteProfile,
     renameProfile,
     duplicateProfile,
-    updateActiveProfile,
+    setMateriaOverride,
+    cambiarComision,
   };
 }

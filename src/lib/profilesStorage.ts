@@ -1,5 +1,6 @@
 import { DEFAULT_SEMESTRE_ID } from "../constants";
-import { Profile } from "../types/Profile";
+import { MateriaOverride, Profile } from "../types/Profile";
+import { isEventColor } from "./eventColors";
 
 export const STORAGE_KEY = "horarios-profiles";
 
@@ -14,22 +15,35 @@ export interface SemestreProfiles {
  * semestre no se mezclan materias de cursadas distintas.
  */
 export interface ProfilesStorage {
-  version: 2;
+  version: 3;
   activeSemestreId: number;
   semestres: Record<string, SemestreProfiles>;
 }
 
+/** Perfil tal como lo guardaban v1 y v2: sin overrides. */
+type StoredProfile = Omit<Profile, "overrides"> & { overrides?: unknown };
+
 /** Forma anterior del storage, sin noción de semestre. */
 interface ProfilesStorageV1 {
-  profiles: Profile[];
+  profiles: StoredProfile[];
   activeProfileId: string | null;
+}
+
+/** v2: agrupado por semestre, perfiles sin overrides. */
+interface ProfilesStorageV2 {
+  version: 2;
+  activeSemestreId: number;
+  semestres: Record<
+    string,
+    { profiles: StoredProfile[]; activeProfileId: string | null }
+  >;
 }
 
 export interface ParseResult {
   storage: ProfilesStorage;
   /** true si el contenido guardado estaba corrupto y se descartó. */
   hadRecoveryError: boolean;
-  /** true si se migró desde la forma anterior (v1). */
+  /** true si se migró desde una forma anterior (v1 o v2). */
   migrated: boolean;
 }
 
@@ -38,6 +52,7 @@ export const createProfile = (name: string): Profile => ({
   name,
   materias: [],
   createdAt: Date.now(),
+  overrides: {},
 });
 
 export const createEmptySemestre = (): SemestreProfiles => {
@@ -48,20 +63,20 @@ export const createEmptySemestre = (): SemestreProfiles => {
 export const createDefaultStorage = (
   semestreId: number = DEFAULT_SEMESTRE_ID,
 ): ProfilesStorage => ({
-  version: 2,
+  version: 3,
   activeSemestreId: semestreId,
   semestres: { [semestreId]: createEmptySemestre() },
 });
 
-const isProfileArray = (value: unknown): value is Profile[] =>
+const isProfileArray = (value: unknown): value is StoredProfile[] =>
   Array.isArray(value) &&
   value.every(
     (p) =>
       typeof p === "object" &&
       p !== null &&
-      typeof (p as Profile).id === "string" &&
-      typeof (p as Profile).name === "string" &&
-      Array.isArray((p as Profile).materias),
+      typeof (p as StoredProfile).id === "string" &&
+      typeof (p as StoredProfile).name === "string" &&
+      Array.isArray((p as StoredProfile).materias),
   );
 
 const isV1 = (value: unknown): value is ProfilesStorageV1 =>
@@ -70,12 +85,50 @@ const isV1 = (value: unknown): value is ProfilesStorageV1 =>
   !("version" in value) &&
   isProfileArray((value as ProfilesStorageV1).profiles);
 
-const isV2 = (value: unknown): value is ProfilesStorage =>
+/** v2 y v3 comparten forma; v3 sólo suma `overrides` a cada perfil. */
+const isBucketed = (
+  value: unknown,
+): value is ProfilesStorageV2 | ProfilesStorage =>
   typeof value === "object" &&
   value !== null &&
-  (value as ProfilesStorage).version === 2 &&
+  ((value as { version?: unknown }).version === 2 ||
+    (value as { version?: unknown }).version === 3) &&
   typeof (value as ProfilesStorage).semestres === "object" &&
   (value as ProfilesStorage).semestres !== null;
+
+/** Largo máximo del nombre corto: tiene que entrar en un bloque angosto. */
+export const NOMBRE_CORTO_MAX = 12;
+
+/**
+ * Se queda sólo con lo que se entiende de cada override. Un color que ya no
+ * existe en la paleta o un campo con otro tipo se descartan sin tirar abajo
+ * el resto.
+ */
+export const sanitizeOverrides = (
+  value: unknown,
+): Record<string, MateriaOverride> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const result: Record<string, MateriaOverride> = {};
+  for (const [materia, raw] of Object.entries(value)) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const o = raw as Record<string, unknown>;
+    const override: MateriaOverride = {};
+    if (isEventColor(o.color)) override.color = o.color;
+    if (typeof o.nombreCorto === "string" && o.nombreCorto.trim()) {
+      override.nombreCorto = o.nombreCorto.trim().slice(0, NOMBRE_CORTO_MAX);
+    }
+    if (o.oculta === true) override.oculta = true;
+    if (Object.keys(override).length > 0) result[materia] = override;
+  }
+  return result;
+};
+
+const toProfile = (p: StoredProfile): Profile => ({
+  ...p,
+  overrides: sanitizeOverrides(p.overrides),
+});
 
 /**
  * Migra los perfiles de v1 al semestre indicado. Todo lo que el usuario tenía
@@ -86,18 +139,23 @@ const migrateV1 = (
   v1: ProfilesStorageV1,
   semestreId: number,
 ): ProfilesStorage => ({
-  version: 2,
+  version: 3,
   activeSemestreId: semestreId,
   semestres: {
     [semestreId]: {
-      profiles: v1.profiles,
+      profiles: v1.profiles.map(toProfile),
       activeProfileId: v1.activeProfileId ?? v1.profiles[0]?.id ?? null,
     },
   },
 });
 
-/** Descarta buckets malformados sin tirar abajo el resto del storage. */
-const sanitizeV2 = (value: ProfilesStorage): ProfilesStorage => {
+/**
+ * Lee v2 o v3 y devuelve v3: descarta buckets malformados sin tirar abajo el
+ * resto, y a los perfiles de v2 les agrega `overrides` vacío.
+ */
+const sanitizeBucketed = (
+  value: ProfilesStorageV2 | ProfilesStorage,
+): ProfilesStorage => {
   const semestres: Record<string, SemestreProfiles> = {};
   for (const [key, bucket] of Object.entries(value.semestres ?? {})) {
     if (
@@ -107,7 +165,7 @@ const sanitizeV2 = (value: ProfilesStorage): ProfilesStorage => {
       bucket.profiles.length > 0
     ) {
       semestres[key] = {
-        profiles: bucket.profiles,
+        profiles: bucket.profiles.map(toProfile),
         activeProfileId: bucket.activeProfileId ?? bucket.profiles[0].id,
       };
     }
@@ -122,12 +180,12 @@ const sanitizeV2 = (value: ProfilesStorage): ProfilesStorage => {
     return createDefaultStorage(activeSemestreId);
   }
 
-  return { version: 2, activeSemestreId, semestres };
+  return { version: 3, activeSemestreId, semestres };
 };
 
 /**
- * Lee el storage crudo y devuelve siempre una estructura v2 utilizable,
- * migrando desde v1 o cayendo a un estado limpio si el JSON está roto.
+ * Lee el storage crudo y devuelve siempre una estructura v3 utilizable,
+ * migrando desde v1 o v2, o cayendo a un estado limpio si el JSON está roto.
  */
 export const parseProfilesStorage = (
   raw: string | null,
@@ -152,11 +210,11 @@ export const parseProfilesStorage = (
     };
   }
 
-  if (isV2(parsed)) {
+  if (isBucketed(parsed)) {
     return {
-      storage: sanitizeV2(parsed),
+      storage: sanitizeBucketed(parsed),
       hadRecoveryError: false,
-      migrated: false,
+      migrated: parsed.version === 2,
     };
   }
 

@@ -29,7 +29,7 @@ import { useProfiles } from "./hooks/useProfiles";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { SEMESTRE_FIJO_ID, SEMESTRES_SELECCIONABLES } from "./constants";
-import { buildMateriaColorMap, parseCarreraMateriasToEvents } from "./lib/utils";
+import { parseCarreraMateriasToEvents, resolveMateriaColors } from "./lib/utils";
 import {
   formatDuration,
   getHourRange,
@@ -42,9 +42,6 @@ const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isRango = (v: unknown): v is RangoHorario =>
   v === "mis-horas" || v === "completo";
 
-const materiaKey = (m: MateriaByComisionDTO) =>
-  `${m.materiaNombre}|${m.comisionNombre}`;
-
 function ScheduleEstudiante() {
   const {
     profiles,
@@ -53,6 +50,9 @@ function ScheduleEstudiante() {
     activeSemestreId,
     setActiveSemestreId,
     materiasSeleccionadas,
+    overrides,
+    setMateriaOverride,
+    cambiarComision,
     pushToMateriasSeleccionadas,
     pushManyToMateriasSeleccionadas,
     popFromMateriasSeleccionadas,
@@ -107,39 +107,48 @@ function ScheduleEstudiante() {
   } | null>(null);
 
   const colorMap = useMemo(
-    () => buildMateriaColorMap(materiasSeleccionadas),
-    [materiasSeleccionadas],
+    () => resolveMateriaColors(materiasSeleccionadas, overrides),
+    [materiasSeleccionadas, overrides],
   );
   const colorOf = useCallback(
-    (m: MateriaByComisionDTO) => colorMap.get(materiaKey(m)) ?? "blue",
+    (m: MateriaByComisionDTO) => colorMap.get(m.materiaNombre) ?? "blue",
     [colorMap],
+  );
+  const isHidden = useCallback(
+    (m: MateriaByComisionDTO) => overrides[m.materiaNombre]?.oculta ?? false,
+    [overrides],
+  );
+  // Las ocultas siguen en el horario pero no se dibujan ni cuentan para el rango.
+  const materiasVisibles = useMemo(
+    () => materiasSeleccionadas.filter((m) => !isHidden(m)),
+    [materiasSeleccionadas, isHidden],
   );
 
   const events = useMemo(
-    () => parseCarreraMateriasToEvents(materiasSeleccionadas),
-    [materiasSeleccionadas],
+    () => parseCarreraMateriasToEvents(materiasSeleccionadas, overrides),
+    [materiasSeleccionadas, overrides],
   );
   const previewEvents = useMemo(
-    () => parseCarreraMateriasToEvents(preview),
-    [preview],
+    () => parseCarreraMateriasToEvents(preview, overrides),
+    [preview, overrides],
   );
   // La vista previa también estira la grilla: si la materia nueva termina a
   // las 16, hay que poder verla antes de agregarla.
   const range = useMemo(
-    () => getHourRange([...materiasSeleccionadas, ...preview], rango),
-    [materiasSeleccionadas, preview, rango],
+    () => getHourRange([...materiasVisibles, ...preview], rango),
+    [materiasVisibles, preview, rango],
   );
   const exportRangeCropped = useMemo(
-    () => getHourRange(materiasSeleccionadas, "mis-horas"),
-    [materiasSeleccionadas],
+    () => getHourRange(materiasVisibles, "mis-horas"),
+    [materiasVisibles],
   );
   const exportRangeFull = useMemo(
-    () => getHourRange(materiasSeleccionadas, "completo"),
-    [materiasSeleccionadas],
+    () => getHourRange(materiasVisibles, "completo"),
+    [materiasVisibles],
   );
 
   const summary = hasSelectedMaterias
-    ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasSeleccionadas))} de cursado`
+    ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasVisibles))} de cursado`
     : "Todavía no agregaste materias";
 
   const handleExportPng = async (strategy: string) => {
@@ -179,6 +188,30 @@ function ScheduleEstudiante() {
         m.comisionNombre === event.comisionNombre,
     );
     if (materia) setConfig({ materia, anchor: anchor ?? null });
+  };
+
+  // Si el bloque desde el que se abrió desaparece (se ocultó, cambió de
+  // comisión), el popover se re-ancla a la fila de la lista.
+  useEffect(() => {
+    if (!config?.anchor || config.anchor.isConnected) return;
+    const row = document.querySelector<HTMLElement>(
+      `aside [data-materia-anchor="${CSS.escape(config.materia.materiaNombre)}"]`,
+    );
+    setConfig(row ? { ...config, anchor: row } : null);
+  });
+
+  const changeComision = (
+    actual: MateriaByComisionDTO,
+    nueva: MateriaByComisionDTO,
+  ) => {
+    setConfig(null);
+    cambiarComision(actual, nueva);
+    toast(`${actual.materiaNombre}: pasaste a ${nueva.comisionNombre}`, {
+      action: {
+        label: "Deshacer",
+        onClick: () => cambiarComision(nueva, actual),
+      },
+    });
   };
 
   const removeMateria = (materia: MateriaByComisionDTO) => {
@@ -294,6 +327,7 @@ function ScheduleEstudiante() {
     <SidebarMateriasList
       materias={materiasSeleccionadas}
       colorOf={colorOf}
+      isHidden={isHidden}
       activeMateria={config?.materia.materiaNombre ?? null}
       onOpenOptions={openConfig}
       onRemoveAll={removeAll}
@@ -394,6 +428,7 @@ function ScheduleEstudiante() {
                 <div className="lg:hidden">
                   <MobileWeeklySchedule
                     selectedMaterias={materiasSeleccionadas}
+                    overrides={overrides}
                     onEventClick={(event) => openConfigFromEvent(event)}
                   />
                 </div>
@@ -482,7 +517,17 @@ function ScheduleEstudiante() {
         materia={config?.materia ?? null}
         anchor={config?.anchor ?? null}
         asSheet={!isDesktop}
+        color={config ? colorOf(config.materia) : "blue"}
+        override={config ? overrides[config.materia.materiaNombre] : undefined}
+        semestreId={activeSemestreId}
+        seleccionadas={materiasSeleccionadas}
         onClose={() => setConfig(null)}
+        onChangeOverride={(patch) =>
+          config && setMateriaOverride(config.materia.materiaNombre, patch)
+        }
+        onChangeComision={(nueva) =>
+          config && changeComision(config.materia, nueva)
+        }
         onRemove={removeMateria}
       />
 

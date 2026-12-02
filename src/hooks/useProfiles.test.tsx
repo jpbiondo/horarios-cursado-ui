@@ -161,3 +161,75 @@ describe("useProfiles: persistencia", () => {
     expect(result.current.materiasSeleccionadas).toHaveLength(1);
   });
 });
+
+describe("useProfiles: configuración de materias", () => {
+  it("guarda overrides en el perfil activo y los persiste", () => {
+    const { result, unmount } = renderHook(() => useProfiles());
+    act(() => result.current.pushToMateriasSeleccionadas(materia("Análisis")));
+    act(() =>
+      result.current.setMateriaOverride("Análisis", {
+        color: "rose",
+        nombreCorto: "AM",
+      }),
+    );
+    expect(result.current.overrides).toEqual({
+      Análisis: { color: "rose", nombreCorto: "AM" },
+    });
+    unmount();
+
+    const { result: again } = renderHook(() => useProfiles());
+    expect(again.current.overrides.Análisis.color).toBe("rose");
+  });
+
+  it("volver un campo a automático lo saca del override", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() =>
+      result.current.setMateriaOverride("Análisis", { oculta: true }),
+    );
+    act(() =>
+      result.current.setMateriaOverride("Análisis", { oculta: false }),
+    );
+    expect(result.current.overrides).toEqual({});
+  });
+
+  it("no mezcla overrides entre perfiles", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() =>
+      result.current.setMateriaOverride("Análisis", { color: "green" }),
+    );
+    act(() => {
+      result.current.createProfile();
+    });
+    expect(result.current.overrides).toEqual({});
+  });
+
+  it("cambia de comisión sin mover la materia de lugar", () => {
+    const { result } = renderHook(() => useProfiles());
+    const a = materia("A");
+    const b = materia("B");
+    act(() => result.current.pushManyToMateriasSeleccionadas([a, b]));
+    act(() =>
+      result.current.cambiarComision(a, { ...a, comisionNombre: "1K2" }),
+    );
+    expect(
+      result.current.materiasSeleccionadas.map(
+        (m) => `${m.materiaNombre} ${m.comisionNombre}`,
+      ),
+    ).toEqual(["A 1K2", "B 1K1"]);
+  });
+
+  it("deshacer después de otros cambios no los pisa", () => {
+    const { result } = renderHook(() => useProfiles());
+    const a = materia("A");
+    const b = materia("B");
+    act(() => result.current.pushToMateriasSeleccionadas(a));
+    const undo = result.current.pushToMateriasSeleccionadas;
+    act(() => result.current.popFromMateriasSeleccionadas(a));
+    act(() => result.current.pushToMateriasSeleccionadas(b));
+    // El callback viejo, como el que guarda un toast.
+    act(() => undo(a));
+    expect(
+      result.current.materiasSeleccionadas.map((m) => m.materiaNombre),
+    ).toEqual(["B", "A"]);
+  });
+});

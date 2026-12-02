@@ -140,6 +140,7 @@ export default function SidebarMateriasList({
                       type="button"
                       aria-haspopup="dialog"
                       aria-expanded={active}
+                      data-materia-anchor={materia.materiaNombre}
                       aria-label={`Configurar ${materia.materiaNombre} (${materia.comisionNombre})`}
                       onClick={(e) => onOpenOptions(materia, e.currentTarget)}
                       className={cn(

@@ -3,6 +3,8 @@ import {
   haySuperposicionHorarios,
   parseCarreraMateriasToEvents,
   buildIcsFromMaterias,
+  getNombreCorto,
+  resolveMateriaColors,
   getHours,
   getDifferenceInHours,
   formatTime,
@@ -285,5 +287,47 @@ describe("formatTime", () => {
 
   it("returns as-is when already HH:MM", () => {
     expect(formatTime("08:30")).toBe("08:30");
+  });
+});
+
+describe("overrides de materia", () => {
+  const a: MateriaByComisionDTO = {
+    materiaNombre: "Álgebra",
+    materiaNombreAbrev: "ALG",
+    comisionNombre: "1K1",
+    horarios: [{ dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" }],
+  };
+  const b: MateriaByComisionDTO = {
+    materiaNombre: "Física I",
+    comisionNombre: "1K1",
+    horarios: [{ dia: "Martes", horaDesde: "08:00", horaHasta: "10:00" }],
+  };
+
+  it("usa el color elegido sin cambiar el de las demás", () => {
+    const antes = resolveMateriaColors([a, b]);
+    const colors = resolveMateriaColors([a, b], { "Física I": { color: "rose" } });
+    expect(colors.get("Física I")).toBe("rose");
+    expect(colors.get("Álgebra")).toBe(antes.get("Álgebra"));
+  });
+
+  it("conserva el color al cambiar de comisión", () => {
+    const antes = resolveMateriaColors([a, b]);
+    const despues = resolveMateriaColors([a, { ...b, comisionNombre: "1K2" }]);
+    expect(despues.get("Física I")).toBe(antes.get("Física I"));
+  });
+
+  it("aplica nombre corto y oculta al armar los eventos", () => {
+    const events = parseCarreraMateriasToEvents([a, b], {
+      Álgebra: { nombreCorto: "Alg" },
+      "Física I": { oculta: true },
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0].shortTitle).toBe("Alg");
+    expect(events[0].materiaNombre).toBe("Álgebra");
+  });
+
+  it("sin nombre corto usa la abreviatura y después el nombre", () => {
+    expect(getNombreCorto(a)).toBe("ALG");
+    expect(getNombreCorto(b)).toBe("Física I");
   });
 });

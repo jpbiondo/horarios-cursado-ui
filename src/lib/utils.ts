@@ -12,6 +12,7 @@ import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { EVENT_COLOR_PALETTE } from "./eventColors";
+import type { MateriaOverride } from "../types/Profile";
 
 export const getHours = ({
   startHour,
@@ -77,6 +78,22 @@ export const buildMateriaColorMap = (
   materias: MateriaByComisionDTO[],
 ): Map<string, string> => buildEventsColorMap(materias.map(getMateriaKey));
 
+/**
+ * Color de cada materia (por nombre). El automático se reparte como siempre,
+ * alfabéticamente sobre todas las materias, y el elegido pisa sólo el de esa
+ * materia: elegir un color nunca cambia el de las demás.
+ */
+export const resolveMateriaColors = (
+  materias: MateriaByComisionDTO[],
+  overrides: Record<string, MateriaOverride> = {},
+): Map<string, string> => {
+  const map = buildEventsColorMap(materias.map((m) => m.materiaNombre));
+  for (const [nombre, override] of Object.entries(overrides)) {
+    if (override.color && map.has(nombre)) map.set(nombre, override.color);
+  }
+  return map;
+};
+
 export const getMateriaColor = (
   materias: MateriaByComisionDTO[],
   materiaNombre: string,
@@ -88,18 +105,30 @@ export const getMateriaColor = (
   return colorMap.get(key) ?? "blue";
 };
 
+/** Nombre corto: el elegido, si no la abreviatura de la base, si no el nombre. */
+export const getNombreCorto = (
+  materia: MateriaByComisionDTO,
+  override?: MateriaOverride,
+) =>
+  override?.nombreCorto ||
+  materia.materiaNombreAbrev ||
+  materia.materiaNombre;
+
 export const parseCarreraMateriasToEvents = (
   carreraMaterias: MateriaByComisionDTO[],
+  overrides: Record<string, MateriaOverride> = {},
 ) => {
-  const colorMap = buildMateriaColorMap(carreraMaterias);
+  const colorMap = resolveMateriaColors(carreraMaterias, overrides);
   const events: CalendarEvent[] = [];
 
   for (const materia of carreraMaterias) {
-    const materiaKey = getMateriaKey(materia);
-    const color = colorMap.get(materiaKey) ?? "blue";
+    const override = overrides[materia.materiaNombre];
+    if (override?.oculta) continue;
+    const color = colorMap.get(materia.materiaNombre) ?? "blue";
+    const shortTitle = getNombreCorto(materia, override);
     for (const horario of materia.horarios) {
       events.push({
-        title: `${materia.materiaNombreAbrev ? materia.materiaNombreAbrev : materia.materiaNombre} ${materia.comisionNombre}`,
+        title: `${shortTitle} ${materia.comisionNombre}`,
         desc: `${materia.materiaNombre} ${materia.comisionNombre}`,
         startHour: horario.horaDesde.substring(0, 5),
         endHour: horario.horaHasta.substring(0, 5),
@@ -107,7 +136,7 @@ export const parseCarreraMateriasToEvents = (
         color,
         comisionNombre: materia.comisionNombre,
         materiaNombre: materia.materiaNombre,
-        shortTitle: materia.materiaNombreAbrev || materia.materiaNombre,
+        shortTitle,
       });
     }
   }
