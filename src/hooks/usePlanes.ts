@@ -1,13 +1,13 @@
 import { supabase } from "@/lib/supabase";
 import { PlanFindAllDTO } from "@/types/PlanFindAllDTO";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 export const usePlanes = () => {
   const [planes, setPlanes] = useState<PlanFindAllDTO[]>();
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPlanes = async (carreraId: number) => {
+  const fetchPlanes = useCallback(async (carreraId: number) => {
     setLoading(true);
     setError(null);
 
@@ -29,7 +29,7 @@ export const usePlanes = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   return { planes, fetchPlanes, loading, error };
 };

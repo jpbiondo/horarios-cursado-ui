@@ -1,0 +1,901 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, Loader2, Search, X } from "lucide-react";
+import { toast } from "sonner";
+import { useCarreras } from "@/hooks/useCarreras";
+import { usePlanes } from "@/hooks/usePlanes";
+import { useComisiones } from "@/hooks/useComisiones";
+import { useMaterias } from "@/hooks/useMaterias";
+import { useCarreraMateriasFiltered } from "@/hooks/useCarreraMateriasFiltered";
+import { useLocalStorageState } from "@/hooks/useLocalStorageState";
+import {
+  AnioChip,
+  coincideComision,
+  describeEstado,
+  esComision,
+  EstadoResultado,
+  getAnioComision,
+  getAniosDisponibles,
+  getAnioPredominante,
+  getEstadoResultado,
+  normalizeText,
+  resultKey,
+  sortComisiones,
+} from "@/lib/agregar";
+import { formatDuration, formatHorarios, getWeeklyMinutes } from "@/lib/schedule";
+import { cn } from "@/lib/utils";
+import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
+import { Button } from "../ui/button";
+
+export interface CarreraPlan {
+  carreraId: number;
+  carreraNombre: string;
+  planId: number;
+  planNombre: string;
+}
+
+export const CARRERA_PLAN_KEY = "horarios-carrera-plan";
+
+const isCarreraPlan = (v: unknown): v is CarreraPlan =>
+  typeof v === "object" &&
+  v !== null &&
+  typeof (v as CarreraPlan).carreraId === "number" &&
+  typeof (v as CarreraPlan).planId === "number" &&
+  typeof (v as CarreraPlan).carreraNombre === "string" &&
+  typeof (v as CarreraPlan).planNombre === "string";
+
+/** Cuántas materias distintas se piden a la vez al buscar por nombre. */
+const MAX_MATERIAS_POR_BUSQUEDA = 8;
+
+type Filtro = { comisionId: number } | { anio: AnioChip; todas: true } | null;
+
+interface Grupo {
+  key: string;
+  titulo: string;
+  /** Qué se muestra como título de cada fila del grupo. */
+  filas: "materia" | "comision";
+  resultados: MateriaByComisionDTO[];
+}
+
+interface AgregarMateriasPanelProps {
+  semestreId: number;
+  selectedMaterias: MateriaByComisionDTO[];
+  onAdd: (materias: MateriaByComisionDTO[]) => void;
+  /** Lo marcado y lo que tiene el foco o el mouse, para dibujarlo punteado. */
+  onPreviewChange?: (materias: MateriaByComisionDTO[]) => void;
+  onClose: () => void;
+  /** Título accesible del panel. */
+  titleId?: string;
+  showHeader?: boolean;
+}
+
+export default function AgregarMateriasPanel({
+  semestreId,
+  selectedMaterias,
+  onAdd,
+  onPreviewChange,
+  onClose,
+  titleId,
+  showHeader = true,
+}: AgregarMateriasPanelProps) {
+  const [carreraPlan, setCarreraPlan] = useLocalStorageState<CarreraPlan | null>(
+    CARRERA_PLAN_KEY,
+    null,
+    isCarreraPlan as (v: unknown) => v is CarreraPlan | null,
+  );
+  const [eligiendoCarrera, setEligiendoCarrera] = useState(!carreraPlan);
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputId = useId();
+
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [filtro, setFiltro] = useState<Filtro>(null);
+  const [anio, setAnio] = useState<AnioChip | undefined>(undefined);
+  const [marcadas, setMarcadas] = useState<MateriaByComisionDTO[]>([]);
+  const [enfocada, setEnfocada] = useState<MateriaByComisionDTO | null>(null);
+
+  const { comisiones, fetchComisiones, error: comisionesError } = useComisiones();
+  const {
+    materias: materiasDelPlan,
+    fetchMateriasByPlanId,
+    error: materiasError,
+  } = useMaterias();
+  const {
+    carreraMaterias,
+    fetchCarreraMaterias,
+    clearCarreraMaterias,
+    loading,
+    error: searchError,
+  } = useCarreraMateriasFiltered();
+
+  useEffect(() => {
+    const err = comisionesError ?? materiasError ?? searchError;
+    if (err) toast.error(err);
+  }, [comisionesError, materiasError, searchError]);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [eligiendoCarrera]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 200);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  // Catálogo del plan: comisiones (para los chips y para reconocer "3K1") y
+  // materias (para buscar por nombre sin ir a la base en cada tecla).
+  const planId = carreraPlan?.planId;
+  useEffect(() => {
+    if (!planId) return;
+    fetchComisiones(planId);
+    fetchMateriasByPlanId(planId);
+    setFiltro(null);
+    setAnio(undefined);
+    setMarcadas([]);
+  }, [planId, fetchComisiones, fetchMateriasByPlanId]);
+
+  const comisionesOrdenadas = useMemo(
+    () => sortComisiones(comisiones ?? []),
+    [comisiones],
+  );
+  const anios = useMemo(
+    () => getAniosDisponibles(comisionesOrdenadas),
+    [comisionesOrdenadas],
+  );
+
+  // Arranca en el año que más se repite en el horario: es el que más
+  // probablemente se esté completando.
+  useEffect(() => {
+    if (anio !== undefined || anios.length === 0) return;
+    const predominante = getAnioPredominante(selectedMaterias);
+    setAnio(
+      predominante !== null && anios.includes(predominante)
+        ? predominante
+        : anios[0],
+    );
+  }, [anios, anio, selectedMaterias]);
+
+  const comisionesDelAnio = useMemo(
+    () =>
+      anio === undefined
+        ? []
+        : comisionesOrdenadas.filter(
+            (c) => getAnioComision(c.nombre) === anio,
+          ),
+    [comisionesOrdenadas, anio],
+  );
+
+  // Qué se está buscando: el texto manda sobre los filtros.
+  const busqueda = useMemo(() => {
+    const q = debouncedQuery.trim();
+    if (q) {
+      if (esComision(q)) {
+        const comision = comisionesOrdenadas.find((c) =>
+          coincideComision(q, c.nombre),
+        );
+        return {
+          tipo: "comision" as const,
+          comisionIds: comision ? [comision.id] : [],
+          sinCoincidencias: !comision && (comisiones?.length ?? 0) > 0,
+        };
+      }
+      if (q.length < 2) return { tipo: "corta" as const };
+      const nq = normalizeText(q);
+      const ids = materiasDelPlan
+        .filter((m) => normalizeText(m.nombre).includes(nq))
+        .slice(0, MAX_MATERIAS_POR_BUSQUEDA)
+        .map((m) => m.id);
+      return {
+        tipo: "materia" as const,
+        materiaIds: ids,
+        sinCoincidencias: ids.length === 0 && materiasDelPlan.length > 0,
+      };
+    }
+    if (filtro && "comisionId" in filtro) {
+      return { tipo: "comision" as const, comisionIds: [filtro.comisionId] };
+    }
+    if (filtro && "todas" in filtro) {
+      return {
+        tipo: "comision" as const,
+        comisionIds: comisionesDelAnio.map((c) => c.id),
+      };
+    }
+    return { tipo: "nada" as const };
+  }, [debouncedQuery, filtro, comisionesOrdenadas, comisiones, materiasDelPlan, comisionesDelAnio]);
+
+  useEffect(() => {
+    if (!planId) return;
+    if (busqueda.tipo === "comision") {
+      fetchCarreraMaterias({
+        planId,
+        semestreId,
+        comisionIds: busqueda.comisionIds,
+      });
+    } else if (busqueda.tipo === "materia") {
+      fetchCarreraMaterias({ planId, semestreId, materiaIds: busqueda.materiaIds });
+    } else {
+      clearCarreraMaterias();
+    }
+  }, [busqueda, planId, semestreId, fetchCarreraMaterias, clearCarreraMaterias]);
+
+  const grupos: Grupo[] = useMemo(() => {
+    if (busqueda.tipo === "nada" || busqueda.tipo === "corta") return [];
+    const porClave = new Map<string, MateriaByComisionDTO[]>();
+    const agruparPor =
+      busqueda.tipo === "comision"
+        ? (m: MateriaByComisionDTO) => m.comisionNombre
+        : (m: MateriaByComisionDTO) => m.materiaNombre;
+    for (const r of carreraMaterias) {
+      const k = agruparPor(r);
+      if (!porClave.has(k)) porClave.set(k, []);
+      porClave.get(k)!.push(r);
+    }
+    const claves = [...porClave.keys()];
+    if (busqueda.tipo === "comision") {
+      const orden = sortComisiones(claves.map((nombre) => ({ nombre })));
+      return orden.map(({ nombre }) => {
+        const resultados = porClave
+          .get(nombre)!
+          .sort((a, b) => a.materiaNombre.localeCompare(b.materiaNombre, "es"));
+        return {
+          key: nombre,
+          titulo: `Comisión ${nombre} · ${resultados.length} ${resultados.length === 1 ? "materia" : "materias"}`,
+          filas: "materia" as const,
+          resultados,
+        };
+      });
+    }
+    return claves
+      .sort((a, b) => a.localeCompare(b, "es"))
+      .map((nombre) => {
+        const resultados = porClave.get(nombre)!.sort((a, b) =>
+          a.comisionNombre.localeCompare(b.comisionNombre, "es", {
+            numeric: true,
+          }),
+        );
+        return {
+          key: nombre,
+          titulo: `${nombre} · ${resultados.length} ${resultados.length === 1 ? "comisión" : "comisiones"}`,
+          filas: "comision" as const,
+          resultados,
+        };
+      });
+  }, [busqueda, carreraMaterias]);
+
+  const estadoDe = useCallback(
+    (m: MateriaByComisionDTO): EstadoResultado =>
+      getEstadoResultado(m, selectedMaterias, marcadas),
+    [selectedMaterias, marcadas],
+  );
+
+  const isMarcada = (m: MateriaByComisionDTO) =>
+    marcadas.some((x) => resultKey(x) === resultKey(m));
+
+  const toggle = (m: MateriaByComisionDTO) => {
+    setMarcadas((prev) =>
+      prev.some((x) => resultKey(x) === resultKey(m))
+        ? prev.filter((x) => resultKey(x) !== resultKey(m))
+        : [...prev, m],
+    );
+  };
+
+  /** Marca, en orden, las del grupo que entran (cada una cuenta para la siguiente). */
+  const marcarLasQueEntran = (grupo: Grupo) => {
+    setMarcadas((prev) => {
+      const next = [...prev];
+      for (const r of grupo.resultados) {
+        if (next.some((x) => resultKey(x) === resultKey(r))) continue;
+        if (getEstadoResultado(r, selectedMaterias, next).kind === "entra") {
+          next.push(r);
+        }
+      }
+      return next;
+    });
+  };
+
+  // Si algo cambió en el horario mientras el panel estaba abierto (deshacer,
+  // otro perfil), lo marcado que ya no entra deja de estarlo.
+  const marcadasValidas = useMemo(() => {
+    const validas: MateriaByComisionDTO[] = [];
+    for (const m of marcadas) {
+      if (getEstadoResultado(m, selectedMaterias, validas).kind === "entra") {
+        validas.push(m);
+      }
+    }
+    return validas;
+  }, [marcadas, selectedMaterias]);
+
+  useEffect(() => {
+    if (!onPreviewChange) return;
+    const preview = [...marcadasValidas];
+    if (
+      enfocada &&
+      !preview.some((m) => resultKey(m) === resultKey(enfocada)) &&
+      estadoDe(enfocada).kind !== "agregada"
+    ) {
+      preview.push(enfocada);
+    }
+    onPreviewChange(preview);
+  }, [marcadasValidas, enfocada, onPreviewChange, estadoDe]);
+
+  useEffect(() => () => onPreviewChange?.([]), [onPreviewChange]);
+
+  const minutosMarcados = getWeeklyMinutes(marcadasValidas);
+
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (marcadasValidas.length === 0) return;
+    onAdd(marcadasValidas);
+    setMarcadas([]);
+    setEnfocada(null);
+  };
+
+  // ↑/↓ recorren las filas desde el input y entre sí.
+  const handleListKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [
+      ...(listRef.current?.querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]:not(:disabled)',
+      ) ?? []),
+    ];
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLInputElement);
+    e.preventDefault();
+    if (current === -1) {
+      if (e.key === "ArrowDown") items[0].focus();
+      return;
+    }
+    const next = current + (e.key === "ArrowDown" ? 1 : -1);
+    if (next < 0) inputRef.current?.focus();
+    else items[Math.min(next, items.length - 1)].focus();
+  };
+
+  if (eligiendoCarrera || !carreraPlan) {
+    return (
+      <ElegirCarrera
+        titleId={titleId}
+        showHeader={showHeader}
+        inputRef={inputRef}
+        actual={carreraPlan}
+        onClose={onClose}
+        onCancel={carreraPlan ? () => setEligiendoCarrera(false) : undefined}
+        onElegir={(cp) => {
+          setCarreraPlan(cp);
+          setEligiendoCarrera(false);
+        }}
+      />
+    );
+  }
+
+  const cargandoCatalogo = !comisiones && !materiasDelPlan.length;
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={handleListKeyDown}
+      className="flex h-full min-h-0 flex-col"
+    >
+      {showHeader && (
+        <PanelHeader titleId={titleId} onClose={onClose}>
+          Agregar materias
+        </PanelHeader>
+      )}
+
+      <div className="flex shrink-0 flex-col gap-3.5 px-4 pb-3.5">
+        <div>
+          <label
+            htmlFor={inputId}
+            className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground"
+          >
+            Buscar
+          </label>
+          <div className="flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+            <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="search"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && marcadasValidas.length === 0) {
+                  e.preventDefault();
+                }
+              }}
+              placeholder="Escribí una materia o comisión (física, 3K1)…"
+              className="h-full w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+          <span className="h-px flex-1 bg-border" />o filtrá
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setEligiendoCarrera(true)}
+          className="flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Carrera · plan
+            </span>
+            <span className="truncate text-sm font-medium">
+              {carreraPlan.carreraNombre} · {carreraPlan.planNombre}
+            </span>
+          </span>
+          <span className="text-[13px] font-medium text-muted-foreground">
+            Cambiar
+          </span>
+        </button>
+
+        {anios.length > 0 && (
+          <ChipGroup label="Año">
+            {anios.map((a) => (
+              <Chip
+                key={String(a)}
+                pressed={anio === a}
+                onClick={() => {
+                  setAnio(a);
+                  setFiltro(null);
+                  setQuery("");
+                }}
+              >
+                {a === null ? "Otras" : `${a}°`}
+              </Chip>
+            ))}
+          </ChipGroup>
+        )}
+
+        {comisionesDelAnio.length > 0 && (
+          <ChipGroup label="Comisión">
+            <Chip
+              pressed={!query && filtro !== null && "todas" in filtro}
+              onClick={() => {
+                setFiltro({ anio: anio ?? null, todas: true });
+                setQuery("");
+              }}
+            >
+              Todas
+            </Chip>
+            {comisionesDelAnio.map((c) => (
+              <Chip
+                key={c.id}
+                pressed={
+                  !query && filtro !== null && "comisionId" in filtro && filtro.comisionId === c.id
+                }
+                onClick={() => {
+                  setFiltro({ comisionId: c.id });
+                  setQuery("");
+                }}
+              >
+                {c.nombre}
+              </Chip>
+            ))}
+          </ChipGroup>
+        )}
+        {cargandoCatalogo && (
+          <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+            Cargando comisiones…
+          </p>
+        )}
+      </div>
+
+      <div
+        ref={listRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border px-2 py-2"
+        aria-busy={loading}
+        onMouseLeave={() => setEnfocada(null)}
+      >
+        {loading && grupos.length === 0 ? (
+          <p className="flex items-center gap-2 px-2 py-3 text-[13px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+            Buscando…
+          </p>
+        ) : grupos.length === 0 ? (
+          <p className="px-2 py-3 text-[13px] text-muted-foreground">
+            {busqueda.tipo === "nada" || busqueda.tipo === "corta"
+              ? "Escribí el nombre de una materia o una comisión, o elegí año y comisión."
+              : "sinCoincidencias" in busqueda && busqueda.sinCoincidencias
+                ? busqueda.tipo === "comision"
+                  ? `No hay una comisión ${debouncedQuery.trim().toUpperCase()} en el plan ${carreraPlan.planNombre}.`
+                  : `No encontramos “${debouncedQuery.trim()}” en el plan ${carreraPlan.planNombre}.`
+                : "No hay materias de este cuatrimestre para lo que buscaste."}
+          </p>
+        ) : (
+          grupos.map((grupo) => {
+            const algunaEntra = grupo.resultados.some(
+              (r) => !isMarcada(r) && estadoDe(r).kind === "entra",
+            );
+            return (
+              <section key={grupo.key} className="mb-2" aria-label={grupo.titulo}>
+                <div className="flex items-center justify-between gap-2 px-2 pb-1 pt-1.5">
+                  <h3 className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                    {grupo.titulo}
+                  </h3>
+                  {algunaEntra && grupo.resultados.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => marcarLasQueEntran(grupo)}
+                      className="shrink-0 rounded-sm text-[12.5px] font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                      Marcar las que entran
+                    </button>
+                  )}
+                </div>
+                <ul className="flex flex-col">
+                  {grupo.resultados.map((r) => (
+                    <ResultadoRow
+                      key={resultKey(r)}
+                      resultado={r}
+                      titulo={
+                        grupo.filas === "materia"
+                          ? r.materiaNombre
+                          : `Comisión ${r.comisionNombre}`
+                      }
+                      estado={isMarcada(r) ? { kind: "entra" } : estadoDe(r)}
+                      marcada={isMarcada(r)}
+                      onToggle={() => toggle(r)}
+                      onFocusRow={() => setEnfocada(r)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3">
+        <span className="text-[13px] tabular-nums text-muted-foreground" aria-live="polite">
+          {marcadasValidas.length === 0
+            ? "Marcá las materias que quieras sumar"
+            : `${marcadasValidas.length} ${marcadasValidas.length === 1 ? "marcada" : "marcadas"} · +${formatDuration(minutosMarcados)} por semana`}
+        </span>
+        <Button type="submit" disabled={marcadasValidas.length === 0}>
+          {marcadasValidas.length === 0
+            ? "Agregar"
+            : `Agregar ${marcadasValidas.length} ${marcadasValidas.length === 1 ? "materia" : "materias"}`}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function PanelHeader({
+  titleId,
+  onClose,
+  children,
+}: {
+  titleId?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
+      <h2
+        id={titleId}
+        className="text-[15px] font-semibold leading-snug tracking-[-0.011em]"
+      >
+        {children}
+      </h2>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        shape="circle"
+        aria-label="Cerrar"
+        onClick={onClose}
+      >
+        <X />
+      </Button>
+    </div>
+  );
+}
+
+function ChipGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <span
+        id={id}
+        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground"
+      >
+        {label}
+      </span>
+      <div role="group" aria-labelledby={id} className="flex flex-wrap gap-1.5">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Chip({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "min-h-8 rounded-full px-3 text-[13px] tabular-nums outline-none touch-manipulation",
+        "transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+        pressed
+          ? "bg-foreground font-semibold text-background"
+          : "bg-background font-medium ring-1 ring-inset ring-border hover:bg-accent",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ResultadoRow({
+  resultado,
+  titulo,
+  estado,
+  marcada,
+  onToggle,
+  onFocusRow,
+}: {
+  resultado: MateriaByComisionDTO;
+  titulo: string;
+  estado: EstadoResultado;
+  marcada: boolean;
+  onToggle: () => void;
+  onFocusRow: () => void;
+}) {
+  const disabled = estado.kind !== "entra";
+  const detalle =
+    estado.kind === "entra" ? formatHorarios(resultado) : describeEstado(estado);
+  const detalleId = useId();
+
+  return (
+    <li>
+      <label
+        onMouseEnter={onFocusRow}
+        className={cn(
+          "flex items-center gap-3 rounded-lg px-2.5 py-2 touch-manipulation",
+          "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+          disabled
+            ? "cursor-not-allowed"
+            : "cursor-pointer transition-colors hover:bg-accent motion-reduce:transition-none",
+          marcada && "bg-accent",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="peer sr-only"
+          checked={marcada}
+          disabled={disabled}
+          onChange={onToggle}
+          onFocus={onFocusRow}
+          aria-describedby={detalleId}
+        />
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-[18px] shrink-0 items-center justify-center rounded-[5px] ring-[1.5px] ring-inset",
+            marcada
+              ? "bg-foreground text-background ring-foreground"
+              : "bg-background ring-border",
+            disabled && "bg-muted opacity-60",
+          )}
+        >
+          {marcada && <Check className="size-3.5" strokeWidth={3} />}
+        </span>
+        <span className={cn("flex min-w-0 flex-1 flex-col", disabled && "opacity-65")}>
+          <span className="truncate text-sm font-medium">{titulo}</span>
+          <span
+            id={detalleId}
+            className={cn(
+              "text-xs tabular-nums",
+              estado.kind === "choca" ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {detalle}
+          </span>
+        </span>
+        <EstadoBadge estado={estado} />
+      </label>
+    </li>
+  );
+}
+
+function EstadoBadge({ estado }: { estado: EstadoResultado }) {
+  const base =
+    "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold";
+  switch (estado.kind) {
+    case "entra":
+      return (
+        <span className={cn(base, "bg-muted text-foreground")}>Entra</span>
+      );
+    case "choca":
+      return (
+        <span className={cn(base, "bg-destructive/10 text-destructive")}>
+          Choca
+        </span>
+      );
+    case "otra-comision":
+      return (
+        <span className={cn(base, "text-muted-foreground ring-1 ring-inset ring-border")}>
+          En {estado.comision}
+        </span>
+      );
+    case "agregada":
+      return (
+        <span className={cn(base, "text-muted-foreground ring-1 ring-inset ring-border")}>
+          Agregada
+        </span>
+      );
+  }
+}
+
+function ElegirCarrera({
+  titleId,
+  showHeader,
+  inputRef,
+  actual,
+  onClose,
+  onCancel,
+  onElegir,
+}: {
+  titleId?: string;
+  showHeader: boolean;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  actual: CarreraPlan | null;
+  onClose: () => void;
+  onCancel?: () => void;
+  onElegir: (cp: CarreraPlan) => void;
+}) {
+  const { carreras, fetchCarreras, loading, error } = useCarreras();
+  const { planes, fetchPlanes, loading: loadingPlanes, error: planesError } =
+    usePlanes();
+  const [filtro, setFiltro] = useState("");
+  const [carrera, setCarrera] = useState<{ id: number; nombre: string } | null>(
+    actual ? { id: actual.carreraId, nombre: actual.carreraNombre } : null,
+  );
+  const inputId = useId();
+
+  useEffect(() => {
+    fetchCarreras();
+  }, [fetchCarreras]);
+
+  useEffect(() => {
+    if (carrera) fetchPlanes(carrera.id);
+  }, [carrera, fetchPlanes]);
+
+  useEffect(() => {
+    const err = error ?? planesError;
+    if (err) toast.error(err);
+  }, [error, planesError]);
+
+  const visibles = useMemo(() => {
+    const q = normalizeText(filtro);
+    return [...(carreras ?? [])]
+      .filter((c) => !q || normalizeText(c.nombre).includes(q))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }, [carreras, filtro]);
+
+  const planesOrdenados = useMemo(
+    () =>
+      [...(planes ?? [])].sort((a, b) =>
+        a.nombre.localeCompare(b.nombre, "es", { numeric: true }),
+      ),
+    [planes],
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {showHeader && (
+        <PanelHeader titleId={titleId} onClose={onClose}>
+          Agregar materias
+        </PanelHeader>
+      )}
+      <div className="shrink-0 px-4 pb-3">
+        <p className="text-[15px] font-semibold leading-snug tracking-[-0.011em]">
+          Primero, ¿qué carrera cursás?
+        </p>
+        <p className="text-[13px] text-muted-foreground">
+          Lo guardamos: no te lo vamos a volver a preguntar.
+        </p>
+        <label htmlFor={inputId} className="sr-only">
+          Buscar carrera
+        </label>
+        <div className="mt-3 flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="search"
+            autoComplete="off"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+            placeholder="Buscá tu carrera…"
+            className="h-full w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+      </div>
+      <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border px-2 py-2">
+        {loading && !carreras && (
+          <li className="flex items-center gap-2 px-2 py-3 text-[13px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+            Cargando carreras…
+          </li>
+        )}
+        {visibles.map((c) => {
+          const elegida = carrera?.id === c.id;
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                aria-expanded={elegida}
+                onClick={() => setCarrera({ id: c.id, nombre: c.nombre })}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-lg px-2.5 py-2.5 text-left text-sm font-medium outline-none",
+                  "transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+                  elegida && "bg-accent",
+                )}
+              >
+                {c.nombre}
+                {elegida && (
+                  <span className="text-xs text-muted-foreground">Elegida</span>
+                )}
+              </button>
+              {elegida && (
+                <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1">
+                  <span className="mr-1 text-[13px] text-muted-foreground">Plan</span>
+                  {loadingPlanes && (
+                    <Loader2 className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" />
+                  )}
+                  {!loadingPlanes &&
+                    planesOrdenados.map((p) => (
+                      <Chip
+                        key={p.id}
+                        pressed={actual?.planId === p.id}
+                        onClick={() =>
+                          onElegir({
+                            carreraId: c.id,
+                            carreraNombre: c.nombre,
+                            planId: p.id,
+                            planNombre: p.nombre,
+                          })
+                        }
+                      >
+                        {p.nombre}
+                      </Chip>
+                    ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {onCancel && (
+        <div className="flex shrink-0 justify-end border-t border-border px-4 py-3">
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Volver
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

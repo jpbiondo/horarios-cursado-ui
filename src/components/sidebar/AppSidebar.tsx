@@ -1,14 +1,11 @@
 import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { cn } from "@/lib/utils";
-import { isMacPlatform } from "@/hooks/useLocalStorageState";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-export const SIDEBAR_WIDTH_PX = 272;
-
-export const shortcutLabel = () => (isMacPlatform() ? "⌘K" : "Ctrl K");
+import { SIDEBAR_WIDTH_PX, shortcutLabel } from "./constants";
 
 interface AppSidebarProps {
   /** `sheet`: dentro del Sheet de mobile, sin botón para contraer. */
@@ -63,6 +60,7 @@ export default function AppSidebar({
             <Button
               size="icon"
               shape="circle"
+              variant={agregarExpanded ? "secondary" : "default"}
               aria-label={`Agregar materias (${shortcutLabel()})`}
               aria-expanded={agregarExpanded}
               onClick={onAgregar}
@@ -115,8 +113,10 @@ export default function AppSidebar({
 
       {profileSlot}
 
-      {/* La única acción primary de la vista. */}
+      {/* La única acción primary de la vista. Con el panel abierto, la primary
+          pasa a ser la del panel y este botón cede. */}
       <Button
+        variant={agregarExpanded ? "secondary" : "default"}
         className="mt-3 h-10 w-full"
         onClick={onAgregar}
         aria-expanded={agregarExpanded}
@@ -124,7 +124,12 @@ export default function AppSidebar({
         <Plus />
         Agregar materias
         {variant === "desktop" && (
-          <kbd className="rounded-sm bg-primary-foreground/15 px-1.5 py-px font-sans text-[11px] font-semibold">
+          <kbd
+            className={cn(
+              "rounded-sm px-1.5 py-px font-sans text-[11px] font-semibold",
+              agregarExpanded ? "bg-foreground/10" : "bg-primary-foreground/15",
+            )}
+          >
             {shortcutLabel()}
           </kbd>
         )}

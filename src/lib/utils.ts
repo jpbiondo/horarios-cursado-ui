@@ -119,17 +119,28 @@ export const getAbreviacionDia = (dia: string): string => {
   return dia.toLowerCase().slice(0, 3);
 };
 
-// A genuine show of love of the craft
-// Or just a shattering soul. Who cares anyway
-export const haySuperposicionHorarios = (
+/** Más que esto ya no se puede cursar: es la tolerancia que usa la facultad. */
+export const SUPERPOSICION_TOLERADA_MINUTOS = 45;
+
+export interface Superposicion {
+  /** La materia ya elegida con la que choca. */
+  materia: MateriaByComisionDTO;
+  /** Minutos que se pisan en el peor de los horarios. */
+  minutos: number;
+}
+
+/**
+ * La peor superposición de `nuevaMateria` con las ya elegidas, o `null` si
+ * ninguna pasa de la tolerancia. Revisa todos los horarios: un choque chico en
+ * un día no tapa uno grande en otro.
+ */
+export const getSuperposicion = (
   nuevaMateria: MateriaByComisionDTO,
   materiasSeleccionadas: MateriaByComisionDTO[],
-) => {
-  if (materiasSeleccionadas.length === 0) return false;
+): Superposicion | null => {
+  let peor: Superposicion | null = null;
 
-  const horariosNuevos = nuevaMateria.horarios;
-
-  for (const horarioNuevo of horariosNuevos) {
+  for (const horarioNuevo of nuevaMateria.horarios) {
     const horaDesdeHNuevo = parseTime(horarioNuevo.horaDesde);
     const horaHastaHNuevo = parseTime(horarioNuevo.horaHasta);
 
@@ -144,17 +155,29 @@ export const haySuperposicionHorarios = (
           isBefore(horaDesdeHMat, horaHastaHNuevo) &&
           isBefore(horaDesdeHNuevo, horaHastaHMat)
         ) {
-          const superposicionMins = differenceInMinutes(
+          const minutos = differenceInMinutes(
             min([horaHastaHMat, horaHastaHNuevo]),
             max([horaDesdeHMat, horaDesdeHNuevo]),
           );
-          return superposicionMins > 45;
+          if (
+            minutos > SUPERPOSICION_TOLERADA_MINUTOS &&
+            (!peor || minutos > peor.minutos)
+          ) {
+            peor = { materia, minutos };
+          }
         }
       }
     }
   }
-  return false;
+  return peor;
 };
+
+// A genuine show of love of the craft
+// Or just a shattering soul. Who cares anyway
+export const haySuperposicionHorarios = (
+  nuevaMateria: MateriaByComisionDTO,
+  materiasSeleccionadas: MateriaByComisionDTO[],
+) => getSuperposicion(nuevaMateria, materiasSeleccionadas) !== null;
 
 // Function to format time from HH:MM:SS to HH:MM
 export const formatTime = (time: string): string => {
@@ -162,18 +185,6 @@ export const formatTime = (time: string): string => {
     return time.substring(0, 5);
   }
   return time;
-};
-
-// Function to create compact schedule string
-export const formatCompactSchedule = (horarios: any[]): string => {
-  return horarios
-    .map((horario) => {
-      const day = getAbreviacionDia(horario.dia);
-      const startTime = formatTime(horario.horaDesde);
-      const endTime = formatTime(horario.horaHasta);
-      return `${day} ${startTime}-${endTime}`;
-    })
-    .join("; ");
 };
 
 export function cn(...inputs: ClassValue[]) {

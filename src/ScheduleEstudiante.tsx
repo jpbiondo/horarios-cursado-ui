@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { CalendarSearch, Menu, Plus } from "lucide-react";
 import logo from "./assets/logo.png";
-import BuscarMateriasSidebar from "./components/BuscarMateriasSidebar";
+import AgregarMateriasPanel from "./components/agregar/AgregarMateriasPanel";
 import WeeklySchedule from "./components/WeeklySchedule";
 import MobileWeeklySchedule from "./components/MobileWeeklySchedule";
 import ProfileSwitcher from "./components/ProfileSwitcher";
@@ -12,6 +12,10 @@ import SemestreSwitcher from "./components/SemestreSwitcher";
 import ExportMenu from "./components/ExportMenu";
 import MateriaConfigPopover from "./components/MateriaConfigPopover";
 import AppSidebar from "./components/sidebar/AppSidebar";
+import {
+  SIDEBAR_COLLAPSED_WIDTH_PX,
+  SIDEBAR_WIDTH_PX,
+} from "./components/sidebar/constants";
 import SidebarMateriasList from "./components/sidebar/SidebarMateriasList";
 import { Button } from "./components/ui/button";
 import { Switcher, SwitcherItem } from "./components/ui/switcher";
@@ -44,6 +48,7 @@ const materiaKey = (m: MateriaByComisionDTO) =>
 function ScheduleEstudiante() {
   const {
     profiles,
+    popManyFromMateriasSeleccionadas,
     activeProfile,
     activeSemestreId,
     setActiveSemestreId,
@@ -93,6 +98,9 @@ function ScheduleEstudiante() {
   );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [agregarOpen, setAgregarOpen] = useState(false);
+  const [preview, setPreview] = useState<MateriaByComisionDTO[]>([]);
+  const agregarButtonRef = useRef<HTMLElement | null>(null);
+  const agregarTitleId = useId();
   const [config, setConfig] = useState<{
     materia: MateriaByComisionDTO;
     anchor: HTMLElement | null;
@@ -111,9 +119,15 @@ function ScheduleEstudiante() {
     () => parseCarreraMateriasToEvents(materiasSeleccionadas),
     [materiasSeleccionadas],
   );
+  const previewEvents = useMemo(
+    () => parseCarreraMateriasToEvents(preview),
+    [preview],
+  );
+  // La vista previa también estira la grilla: si la materia nueva termina a
+  // las 16, hay que poder verla antes de agregarla.
   const range = useMemo(
-    () => getHourRange(materiasSeleccionadas, rango),
-    [materiasSeleccionadas, rango],
+    () => getHourRange([...materiasSeleccionadas, ...preview], rango),
+    [materiasSeleccionadas, preview, rango],
   );
   const exportRangeCropped = useMemo(
     () => getHourRange(materiasSeleccionadas, "mis-horas"),
@@ -190,9 +204,68 @@ function ScheduleEstudiante() {
   };
 
   const openAgregar = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      agregarButtonRef.current = document.activeElement;
+    }
     setMobileSidebarOpen(false);
     setAgregarOpen(true);
   };
+
+  const closeAgregar = useCallback(() => {
+    setAgregarOpen(false);
+    setPreview([]);
+    // Devolver el foco a donde estaba (el botón que lo abrió).
+    requestAnimationFrame(() => agregarButtonRef.current?.focus());
+  }, []);
+
+  const openAgregarRef = useRef(openAgregar);
+  useEffect(() => {
+    openAgregarRef.current = openAgregar;
+  });
+
+  const toggleAgregar = () => (agregarOpen ? closeAgregar() : openAgregar());
+
+  const addMaterias = (nuevas: MateriaByComisionDTO[]) => {
+    pushManyToMateriasSeleccionadas(nuevas);
+    closeAgregar();
+    toast(
+      nuevas.length === 1
+        ? `Agregaste ${nuevas[0].materiaNombre}`
+        : `Agregaste ${nuevas.length} materias`,
+      {
+        action: {
+          label: "Deshacer",
+          onClick: () => popManyFromMateriasSeleccionadas(nuevas),
+        },
+      },
+    );
+  };
+
+  // ⌘K / Ctrl+K abre el panel desde cualquier lado; si ya está abierto, vuelve
+  // al buscador. Esc lo cierra.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!agregarOpen) {
+          openAgregarRef.current();
+        } else {
+          document
+            .querySelector<HTMLInputElement>("[data-agregar-panel] input")
+            ?.focus();
+        }
+        return;
+      }
+      if (e.key === "Escape" && agregarOpen && isDesktop && !e.defaultPrevented) {
+        // Un popover o menú abierto encima se cierra primero.
+        if (document.querySelector("[data-radix-popper-content-wrapper]")) return;
+        e.preventDefault();
+        closeAgregar();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [agregarOpen, isDesktop, closeAgregar]);
 
   const profileSlot = (
     <div className="flex flex-col gap-2">
@@ -243,7 +316,7 @@ function ScheduleEstudiante() {
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         profileSlot={profileSlot}
-        onAgregar={openAgregar}
+        onAgregar={toggleAgregar}
         agregarExpanded={agregarOpen}
         renderExport={renderExport}
       >
@@ -307,11 +380,12 @@ function ScheduleEstudiante() {
           </header>
 
           <div className="schedule-scroll relative min-h-0 flex-1 overflow-auto touch-pan-y">
-            {hasSelectedMaterias ? (
+            {hasSelectedMaterias || (preview.length > 0 && isDesktop) ? (
               <>
                 <div className="hidden h-full lg:block">
                   <WeeklySchedule
                     events={events}
+                    previewEvents={previewEvents}
                     range={range}
                     highlightedMateria={config?.materia.materiaNombre ?? null}
                     onEventClick={openConfigFromEvent}
@@ -344,14 +418,65 @@ function ScheduleEstudiante() {
         </main>
       </div>
 
-      <BuscarMateriasSidebar
-        selectedMaterias={materiasSeleccionadas}
-        semestreId={activeSemestreId}
-        pushToMateriasSeleccionadas={pushToMateriasSeleccionadas}
-        pushManyToMateriasSeleccionadas={pushManyToMateriasSeleccionadas}
-        open={agregarOpen}
-        onOpenChange={setAgregarOpen}
-      />
+      {/* Desktop: panel flotante a la derecha de la barra. No es modal ni
+          achica el calendario: la grilla sigue a la vista para previsualizar. */}
+      {agregarOpen && isDesktop && (
+        <div
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby={agregarTitleId}
+          data-agregar-panel
+          className="absolute bottom-3 top-3 z-40 flex w-[468px] max-w-[calc(100vw-var(--panel-left)-12px)] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl animate-pop-in motion-reduce:animate-none"
+          style={
+            {
+              left: (collapsed ? SIDEBAR_COLLAPSED_WIDTH_PX : SIDEBAR_WIDTH_PX) + 12,
+              "--panel-left": `${(collapsed ? SIDEBAR_COLLAPSED_WIDTH_PX : SIDEBAR_WIDTH_PX) + 12}px`,
+            } as React.CSSProperties
+          }
+        >
+          <AgregarMateriasPanel
+            titleId={agregarTitleId}
+            semestreId={activeSemestreId}
+            selectedMaterias={materiasSeleccionadas}
+            onAdd={addMaterias}
+            onPreviewChange={setPreview}
+            onClose={closeAgregar}
+          />
+        </div>
+      )}
+
+      {/* Mobile: el mismo contenido en una hoja inferior. */}
+      <Sheet
+        open={agregarOpen && !isDesktop}
+        onOpenChange={(open) => (open ? openAgregar() : closeAgregar())}
+      >
+        <SheetContent
+          side="bottom"
+          className="h-[88dvh] gap-0 rounded-t-xl p-0 [&>button:last-child]:hidden"
+          data-agregar-panel
+        >
+          <SheetTitle className="sr-only">Agregar materias</SheetTitle>
+          <SheetDescription className="sr-only">
+            Buscá por materia o comisión, o filtrá por año
+          </SheetDescription>
+          <AgregarMateriasPanel
+            semestreId={activeSemestreId}
+            selectedMaterias={materiasSeleccionadas}
+            onAdd={addMaterias}
+            onClose={closeAgregar}
+          />
+        </SheetContent>
+      </Sheet>
+
+      <Button
+        size="icon-lg"
+        shape="circle"
+        className="fixed bottom-4 right-4 z-20 size-14 shadow-lg transition-shadow hover:shadow-xl motion-reduce:transition-none lg:hidden"
+        aria-label="Agregar materias"
+        onClick={openAgregar}
+      >
+        <Plus className="size-5" />
+      </Button>
 
       <MateriaConfigPopover
         materia={config?.materia ?? null}
