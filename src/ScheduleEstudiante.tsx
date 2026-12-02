@@ -498,7 +498,7 @@ function ScheduleEstudiante() {
       {/* Grillas fuera de pantalla para el export a PNG: tamaño fijo, sin
           "hoy" ni "ahora", con nombres cortos. */}
       {hasSelectedMaterias && (
-        <div className="absolute -left-[99999px] top-0 w-[1100px]" aria-hidden="true" inert>
+        <div className="absolute -left-[99999px] top-0 w-[1320px]" aria-hidden="true" inert>
           <WeeklySchedule
             events={events}
             range={exportRangeCropped}
@@ -506,7 +506,7 @@ function ScheduleEstudiante() {
             hideCurrentTimeIndicator
             hideTodayHighlight
             preferShortNames
-            hourHeightRem={3}
+            hourHeightRem={4}
             className="bg-background p-4"
           />
           <WeeklySchedule
@@ -516,7 +516,7 @@ function ScheduleEstudiante() {
             hideCurrentTimeIndicator
             hideTodayHighlight
             preferShortNames
-            hourHeightRem={3}
+            hourHeightRem={4}
             className="bg-background p-4"
           />
         </div>
