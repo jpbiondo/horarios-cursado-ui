@@ -198,7 +198,9 @@ function ScheduleEstudiante() {
       `aside [data-materia-anchor="${CSS.escape(config.materia.materiaNombre)}"]`,
     );
     setConfig(row ? { ...config, anchor: row } : null);
-  });
+    // El bloque desaparece cuando cambian los eventos (ocultar, cambiar de
+    // comisión); recién ahí hay que mirar si el ancla sigue en el documento.
+  }, [config, events]);
 
   const changeComision = (
     actual: MateriaByComisionDTO,
