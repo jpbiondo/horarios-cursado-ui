@@ -21,8 +21,6 @@ const nowInMinutes = () => {
 
 interface WeeklyScheduleProps {
   events: CalendarEvent[];
-  /** Materias que se están por agregar: se dibujan punteadas encima. */
-  previewEvents?: CalendarEvent[];
   range: HourRange;
   containerRef?: React.Ref<HTMLDivElement>;
   hideCurrentTimeIndicator?: boolean;
@@ -43,7 +41,6 @@ interface WeeklyScheduleProps {
 
 const WeeklySchedule = ({
   events,
-  previewEvents = [],
   range,
   containerRef,
   hideCurrentTimeIndicator,
@@ -78,17 +75,13 @@ const WeeklySchedule = ({
     ((minutes - rangeStart) / totalMinutes) * 100;
 
   const eventsByDay = useMemo(() => {
-    const map = new Map<string, { event: CalendarEvent; preview: boolean }[]>();
+    const map = new Map<string, CalendarEvent[]>();
     for (const event of events) {
       if (!map.has(event.day)) map.set(event.day, []);
-      map.get(event.day)!.push({ event, preview: false });
-    }
-    for (const event of previewEvents) {
-      if (!map.has(event.day)) map.set(event.day, []);
-      map.get(event.day)!.push({ event, preview: true });
+      map.get(event.day)!.push(event);
     }
     return map;
-  }, [events, previewEvents]);
+  }, [events]);
 
   const columns = `3.25rem repeat(${WEEKDAYS.length}, minmax(0, 1fr))`;
   const bodyStyle: React.CSSProperties = hourHeightRem
@@ -156,7 +149,7 @@ const WeeklySchedule = ({
         {WEEKDAYS.map((day, index) => {
           const dayEvents = eventsByDay.get(day) ?? [];
           const lanes = assignLanes(
-            dayEvents.map(({ event }) => ({
+            dayEvents.map((event) => ({
               start: toMinutes(event.startHour),
               end: toMinutes(event.endHour),
             })),
@@ -176,7 +169,7 @@ const WeeklySchedule = ({
                 backgroundSize: `100% ${100 / hours.length}%`,
               }}
             >
-              {dayEvents.map(({ event, preview }, i) => {
+              {dayEvents.map((event, i) => {
                 const start = toMinutes(event.startHour);
                 const end = toMinutes(event.endHour);
                 const { lane, lanes: laneCount } = lanes[i];
@@ -215,22 +208,6 @@ const WeeklySchedule = ({
                     )}
                   </span>
                 );
-
-                if (preview) {
-                  return (
-                    <div
-                      key={`preview-${event.materiaNombre}-${event.comisionNombre}-${i}`}
-                      aria-hidden="true"
-                      className="absolute z-20 flex flex-col items-start gap-1 overflow-hidden rounded-lg border-2 border-dashed border-foreground bg-background px-3 py-2 text-left text-foreground shadow-lg animate-pop-in motion-reduce:animate-none"
-                      style={style}
-                    >
-                      <span className="text-[13px] font-semibold leading-snug tracking-[-0.011em] line-clamp-2">
-                        {name}
-                      </span>
-                      {!compact && time}
-                    </div>
-                  );
-                }
 
                 const highlighted =
                   highlightedMateria != null &&

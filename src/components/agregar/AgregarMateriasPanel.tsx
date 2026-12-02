@@ -44,8 +44,6 @@ interface AgregarMateriasPanelProps {
   semestreId: number;
   selectedMaterias: MateriaByComisionDTO[];
   onAdd: (materias: MateriaByComisionDTO[]) => void;
-  /** Lo marcado y lo que tiene el foco o el mouse, para dibujarlo punteado. */
-  onPreviewChange?: (materias: MateriaByComisionDTO[]) => void;
   onClose: () => void;
   /** Título accesible del panel. */
   titleId?: string;
@@ -56,7 +54,6 @@ export default function AgregarMateriasPanel({
   semestreId,
   selectedMaterias,
   onAdd,
-  onPreviewChange,
   onClose,
   titleId,
   showHeader = true,
@@ -77,7 +74,6 @@ export default function AgregarMateriasPanel({
   const [filtro, setFiltro] = useState<Filtro>(null);
   const [anio, setAnio] = useState<AnioChip | undefined>(undefined);
   const [marcadas, setMarcadas] = useState<MateriaByComisionDTO[]>([]);
-  const [enfocada, setEnfocada] = useState<MateriaByComisionDTO | null>(null);
   // Con un filtro elegido los chips se resumen en una línea, para que los
   // resultados tengan lugar; "Cambiar" los vuelve a mostrar.
   const [editandoFiltro, setEditandoFiltro] = useState(false);
@@ -317,21 +313,6 @@ export default function AgregarMateriasPanel({
     return validas;
   }, [marcadas, selectedMaterias]);
 
-  useEffect(() => {
-    if (!onPreviewChange) return;
-    const preview = [...marcadasValidas];
-    if (
-      enfocada &&
-      !preview.some((m) => resultKey(m) === resultKey(enfocada)) &&
-      estadoDe(enfocada).kind !== "agregada"
-    ) {
-      preview.push(enfocada);
-    }
-    onPreviewChange(preview);
-  }, [marcadasValidas, enfocada, onPreviewChange, estadoDe]);
-
-  useEffect(() => () => onPreviewChange?.([]), [onPreviewChange]);
-
   const minutosMarcados = getWeeklyMinutes(marcadasValidas);
 
   const handleSubmit = (e?: React.FormEvent) => {
@@ -339,7 +320,6 @@ export default function AgregarMateriasPanel({
     if (marcadasValidas.length === 0) return;
     onAdd(marcadasValidas);
     setMarcadas([]);
-    setEnfocada(null);
   };
 
   // ↑/↓ recorren las filas desde el input y entre sí.
@@ -540,7 +520,6 @@ export default function AgregarMateriasPanel({
         ref={listRef}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border px-2 py-2"
         aria-busy={loading}
-        onMouseLeave={() => setEnfocada(null)}
       >
         {loading && grupos.length === 0 ? (
           <p className="flex items-center gap-2 px-2 py-3 text-[13px] text-muted-foreground">
@@ -591,7 +570,6 @@ export default function AgregarMateriasPanel({
                       estado={isMarcada(r) ? { kind: "entra" } : estadoDe(r)}
                       marcada={isMarcada(r)}
                       onToggle={() => toggle(r)}
-                      onFocusRow={() => setEnfocada(r)}
                     />
                   ))}
                 </ul>
@@ -704,14 +682,12 @@ function ResultadoRow({
   estado,
   marcada,
   onToggle,
-  onFocusRow,
 }: {
   resultado: MateriaByComisionDTO;
   titulo: string;
   estado: EstadoResultado;
   marcada: boolean;
   onToggle: () => void;
-  onFocusRow: () => void;
 }) {
   const disabled = estado.kind !== "entra";
   const detalle =
@@ -721,7 +697,6 @@ function ResultadoRow({
   return (
     <li>
       <label
-        onMouseEnter={onFocusRow}
         className={cn(
           "flex items-center gap-3 rounded-lg px-2.5 py-2 touch-manipulation",
           "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
@@ -737,7 +712,6 @@ function ResultadoRow({
           checked={marcada}
           disabled={disabled}
           onChange={onToggle}
-          onFocus={onFocusRow}
           aria-describedby={detalleId}
         />
         <span

@@ -98,7 +98,6 @@ function ScheduleEstudiante() {
   );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [agregarOpen, setAgregarOpen] = useState(false);
-  const [preview, setPreview] = useState<MateriaByComisionDTO[]>([]);
   const agregarButtonRef = useRef<HTMLElement | null>(null);
   const agregarTitleId = useId();
   const [config, setConfig] = useState<{
@@ -128,15 +127,9 @@ function ScheduleEstudiante() {
     () => parseCarreraMateriasToEvents(materiasSeleccionadas, overrides),
     [materiasSeleccionadas, overrides],
   );
-  const previewEvents = useMemo(
-    () => parseCarreraMateriasToEvents(preview, overrides),
-    [preview, overrides],
-  );
-  // La vista previa también estira la grilla: si la materia nueva termina a
-  // las 16, hay que poder verla antes de agregarla.
   const range = useMemo(
-    () => getHourRange([...materiasVisibles, ...preview], rango),
-    [materiasVisibles, preview, rango],
+    () => getHourRange(materiasVisibles, rango),
+    [materiasVisibles, rango],
   );
   const exportRangeCropped = useMemo(
     () => getHourRange(materiasVisibles, "mis-horas"),
@@ -248,7 +241,6 @@ function ScheduleEstudiante() {
 
   const closeAgregar = useCallback(() => {
     setAgregarOpen(false);
-    setPreview([]);
     // Devolver el foco a donde estaba (el botón que lo abrió).
     requestAnimationFrame(() => agregarButtonRef.current?.focus());
   }, []);
@@ -418,12 +410,11 @@ function ScheduleEstudiante() {
           </header>
 
           <div className="schedule-scroll relative min-h-0 flex-1 overflow-auto touch-pan-y">
-            {hasSelectedMaterias || (preview.length > 0 && isDesktop) ? (
+            {hasSelectedMaterias ? (
               <>
                 <div className="hidden h-full lg:block">
                   <WeeklySchedule
                     events={events}
-                    previewEvents={previewEvents}
                     range={range}
                     highlightedMateria={config?.materia.materiaNombre ?? null}
                     onEventClick={openConfigFromEvent}
@@ -458,7 +449,7 @@ function ScheduleEstudiante() {
       </div>
 
       {/* Desktop: panel flotante a la derecha de la barra. No es modal ni
-          achica el calendario: la grilla sigue a la vista para previsualizar. */}
+          achica el calendario. */}
       {agregarOpen && isDesktop && (
         <div
           role="dialog"
@@ -478,7 +469,6 @@ function ScheduleEstudiante() {
             semestreId={activeSemestreId}
             selectedMaterias={materiasSeleccionadas}
             onAdd={addMaterias}
-            onPreviewChange={setPreview}
             onClose={closeAgregar}
           />
         </div>

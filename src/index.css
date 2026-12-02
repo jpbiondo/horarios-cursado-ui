@@ -54,7 +54,7 @@ body[data-scroll-locked] {
   background: oklch(0.5 0 0 / 0.5);
 }
 
-/* Aparición de paneles flotantes y de la vista previa en la grilla. Rápida y
+/* Aparición de paneles flotantes. Rápida y
    sin rebote: confirma que algo apareció, no hace esperar. */
 @keyframes pop-in {
   from {
