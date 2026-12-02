@@ -21,6 +21,7 @@ import MateriaConfigPopover from "./components/MateriaConfigPopover";
 import MateriaPersonalizadaDialog from "./components/MateriaPersonalizadaDialog";
 import AppSidebar from "./components/sidebar/AppSidebar";
 import BottomSheet from "./components/mobile/BottomSheet";
+import MobileEmptyState from "./components/mobile/MobileEmptyState";
 import ProfileSheet from "./components/mobile/ProfileSheet";
 import {
   SIDEBAR_COLLAPSED_WIDTH_PX,
@@ -53,6 +54,7 @@ import {
 import { MateriaByComisionDTO } from "./types/MateriaByComisionDTO";
 import { EventColor } from "./lib/eventColors";
 import { restaurarHorarios } from "./lib/personalizada";
+import { readCarreraPlan } from "./lib/carreraPlan";
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isRango = (v: unknown): v is RangoHorario =>
@@ -87,6 +89,9 @@ function ScheduleEstudiante() {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const hasSelectedMaterias = materiasSeleccionadas.length > 0;
+  // Primera visita: sin carrera elegida y sin materias. Se lee en cada render
+  // porque la carrera la guarda el panel de agregar, no este componente.
+  const firstVisit = !hasSelectedMaterias && readCarreraPlan() === null;
 
   // El semestre guardado en localStorage sólo se valida como número, así que
   // puede apuntar a un id que ya no sea elegible (p. ej. el anual, guardado por
@@ -547,20 +552,27 @@ function ScheduleEstudiante() {
                 </div>
               </>
             ) : (
-              <div className="flex h-full min-h-80 flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-border bg-muted/20 px-6 py-16 text-center">
-                <CalendarSearch className="size-12 text-muted-foreground" />
-                <div className="space-y-1">
-                  <p className="font-medium">Tu semana está vacía</p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    Buscá tus materias por nombre o por comisión y van a
-                    aparecer acá.
-                  </p>
+              <>
+                <MobileEmptyState
+                  firstVisit={firstVisit}
+                  onAgregar={openAgregar}
+                  className="lg:hidden"
+                />
+                <div className="hidden h-full min-h-80 flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-border bg-muted/20 px-6 py-16 text-center lg:flex">
+                  <CalendarSearch className="size-12 text-muted-foreground" />
+                  <div className="space-y-1">
+                    <p className="font-medium">Tu semana está vacía</p>
+                    <p className="max-w-sm text-sm text-muted-foreground">
+                      Buscá tus materias por nombre o por comisión y van a
+                      aparecer acá.
+                    </p>
+                  </div>
+                  <Button variant="outline" onClick={openAgregar}>
+                    <Plus />
+                    Agregar materias
+                  </Button>
                 </div>
-                <Button variant="outline" onClick={openAgregar}>
-                  <Plus />
-                  Agregar materias
-                </Button>
-              </div>
+              </>
             )}
           </div>
         </main>
@@ -669,49 +681,52 @@ function ScheduleEstudiante() {
         />
       </BottomSheet>
 
-      {/* Mobile: las tres acciones, en la zona del pulgar. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background from-60% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 lg:hidden">
-        <div className="pointer-events-auto flex items-center gap-3">
-          <Button
-            variant="outline"
-            shape="circle"
-            className="relative size-[52px] touch-manipulation"
-            disabled={!hasSelectedMaterias}
-            aria-haspopup="dialog"
-            aria-label={`Mis materias (${materiasSeleccionadas.length})`}
-            onClick={() => setMisMateriasOpen(true)}
-          >
-            <List className="size-5" />
-            {hasSelectedMaterias && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-semibold tabular-nums text-background"
-              >
-                {materiasSeleccionadas.length}
-              </span>
-            )}
-          </Button>
-          <Button
-            className="h-[52px] flex-1 rounded-full text-[15px] touch-manipulation"
-            aria-haspopup="dialog"
-            onClick={openAgregar}
-          >
-            <Plus className="size-5" />
-            Agregar materias
-          </Button>
-          <Button
-            variant="outline"
-            shape="circle"
-            className="size-[52px] touch-manipulation"
-            disabled={!hasSelectedMaterias}
-            aria-haspopup="dialog"
-            aria-label="Exportar horario"
-            onClick={() => setExportOpen(true)}
-          >
-            <Share className="size-5" />
-          </Button>
+      {/* Mobile: las tres acciones, en la zona del pulgar. En la primera
+          visita no: la tarjeta de bienvenida ya tiene el único primary. */}
+      {!firstVisit && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background from-60% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 lg:hidden">
+          <div className="pointer-events-auto flex items-center gap-3">
+            <Button
+              variant="outline"
+              shape="circle"
+              className="relative size-[52px] touch-manipulation"
+              disabled={!hasSelectedMaterias}
+              aria-haspopup="dialog"
+              aria-label={`Mis materias (${materiasSeleccionadas.length})`}
+              onClick={() => setMisMateriasOpen(true)}
+            >
+              <List className="size-5" />
+              {hasSelectedMaterias && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-semibold tabular-nums text-background"
+                >
+                  {materiasSeleccionadas.length}
+                </span>
+              )}
+            </Button>
+            <Button
+              className="h-[52px] flex-1 rounded-full text-[15px] touch-manipulation"
+              aria-haspopup="dialog"
+              onClick={openAgregar}
+            >
+              <Plus className="size-5" />
+              Agregar materias
+            </Button>
+            <Button
+              variant="outline"
+              shape="circle"
+              className="size-[52px] touch-manipulation"
+              disabled={!hasSelectedMaterias}
+              aria-haspopup="dialog"
+              aria-label="Exportar horario"
+              onClick={() => setExportOpen(true)}
+            >
+              <Share className="size-5" />
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <MateriaPersonalizadaDialog
         open={personalizada !== null}
