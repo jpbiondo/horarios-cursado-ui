@@ -61,6 +61,8 @@ function ScheduleEstudiante() {
     renameProfile,
     duplicateProfile,
     deleteProfile,
+    restoreProfile,
+    moveProfile,
   } = useProfiles();
   const exportScheduleRefFull = useRef<HTMLDivElement | null>(null);
   const exportScheduleRefCropped = useRef<HTMLDivElement | null>(null);
@@ -281,6 +283,8 @@ function ScheduleEstudiante() {
         onRenameProfile={renameProfile}
         onDuplicateProfile={duplicateProfile}
         onDeleteProfile={deleteProfile}
+        onRestoreProfile={restoreProfile}
+        onMoveProfile={moveProfile}
       />
       {/* Mientras haya un único semestre cargado no hay nada que elegir. */}
       {SEMESTRE_FIJO_ID === null && (

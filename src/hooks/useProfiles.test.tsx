@@ -162,6 +162,45 @@ describe("useProfiles: persistencia", () => {
   });
 });
 
+describe("useProfiles: gestionar perfiles", () => {
+  it("mueve un perfil sin cambiar el activo", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() => {
+      result.current.createProfile();
+    });
+    act(() => {
+      result.current.createProfile();
+    });
+    const [a, b, c] = result.current.profiles.map((p) => p.id);
+    const active = result.current.activeProfile?.id;
+
+    act(() => result.current.moveProfile(c, 0));
+
+    expect(result.current.profiles.map((p) => p.id)).toEqual([c, a, b]);
+    expect(result.current.activeProfile?.id).toBe(active);
+  });
+
+  it("restaurar devuelve el perfil eliminado a su lugar, una sola vez", () => {
+    const { result } = renderHook(() => useProfiles());
+    act(() => {
+      result.current.createProfile();
+    });
+    act(() => {
+      result.current.createProfile();
+    });
+    const middle = result.current.profiles[1];
+
+    act(() => result.current.deleteProfile(middle.id));
+    expect(result.current.profiles).toHaveLength(2);
+
+    act(() => result.current.restoreProfile(middle, 1));
+    act(() => result.current.restoreProfile(middle, 1));
+
+    expect(result.current.profiles.map((p) => p.id)[1]).toBe(middle.id);
+    expect(result.current.profiles).toHaveLength(3);
+  });
+});
+
 describe("useProfiles: configuración de materias", () => {
   it("guarda overrides en el perfil activo y los persiste", () => {
     const { result, unmount } = renderHook(() => useProfiles());
