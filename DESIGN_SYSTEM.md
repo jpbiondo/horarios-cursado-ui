@@ -260,7 +260,8 @@ Al agregar algo a la navbar: medirlo a 375px, o mandarlo a la toolbar.
   accesible sale del `aria-label`, que siempre lleva el texto largo.
 - Objetivos táctiles ≥ 36px (`min-h-9`), con `touch-manipulation`.
 - El calendario tiene dos implementaciones, no una grilla que se encoge:
-  `WeeklySchedule` (grilla, `md+`) y `MobileWeeklySchedule` (lista por día).
+  `WeeklySchedule` (grilla, `lg+`) y `MobileDaySchedule` (un día a la vez,
+  con la tira de días `DayStrip`).
 
 ---
 

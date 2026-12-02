@@ -180,3 +180,104 @@ export const assignLanes = (
 
 /** Lunes = 0 … sábado = 5; el domingo (6) no tiene columna. */
 export const getTodayIndex = (date = new Date()) => (date.getDay() + 6) % 7;
+
+/** Nombre completo de cada día, en el orden de `WEEKDAYS`. */
+export const DAY_NAMES = [
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+];
+
+/** Día que se muestra al abrir: hoy, o el lunes si hoy es domingo. */
+export const getDefaultDayIndex = (date = new Date()) => {
+  const today = getTodayIndex(date);
+  return today < WEEKDAYS.length ? today : 0;
+};
+
+/** Minutos de clase de un día ("lun", "mar"…), sumando cada evento. */
+export const getDayMinutes = (events: CalendarEvent[], day: string): number =>
+  events
+    .filter((e) => e.day === day)
+    .reduce(
+      (sum, e) =>
+        sum + Math.max(0, toMinutes(e.endHour) - toMinutes(e.startHour)),
+      0,
+    );
+
+/** Horas de un día para la tira: "3,8 h", "2 h", o "—" si no hay clases. */
+export const formatHorasDia = (minutes: number): string => {
+  if (minutes <= 0) return "—";
+  const tenths = Math.round(minutes / 6);
+  const text =
+    tenths % 10 === 0
+      ? String(tenths / 10)
+      : `${Math.floor(tenths / 10)},${tenths % 10}`;
+  return `${text} h`;
+};
+
+export type DayAgendaItem =
+  | {
+      type: "clase";
+      event: CalendarEvent;
+      start: number;
+      end: number;
+      /** Está en curso ahora (sólo si el día es hoy). */
+      ahora: boolean;
+    }
+  | { type: "sin-clase"; minutos: number };
+
+export interface DayAgenda {
+  items: DayAgendaItem[];
+  clases: number;
+  minutos: number;
+  /** Minutos desde las 00:00 en que termina la última clase, o null. */
+  fin: number | null;
+}
+
+/**
+ * Las clases de un día en orden, con los intervalos sin clase entre ellas.
+ * Si dos clases se pisan no hay intervalo: se cuenta desde la que termina más
+ * tarde. `now` (minutos desde las 00:00) marca la clase en curso; pasarlo sólo
+ * cuando el día mostrado es hoy.
+ */
+export const buildDayAgenda = (
+  events: CalendarEvent[],
+  day: string,
+  now: number | null = null,
+): DayAgenda => {
+  const clases = events
+    .filter((e) => e.day === day)
+    .map((event) => ({
+      event,
+      start: toMinutes(event.startHour),
+      end: toMinutes(event.endHour),
+    }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+
+  const items: DayAgendaItem[] = [];
+  let finAnterior: number | null = null;
+  let minutos = 0;
+  for (const clase of clases) {
+    if (finAnterior !== null && clase.start > finAnterior) {
+      items.push({ type: "sin-clase", minutos: clase.start - finAnterior });
+    }
+    items.push({
+      type: "clase",
+      ...clase,
+      ahora: now !== null && now >= clase.start && now < clase.end,
+    });
+    minutos += Math.max(0, clase.end - clase.start);
+    finAnterior = Math.max(finAnterior ?? clase.end, clase.end);
+  }
+
+  return { items, clases: clases.length, minutos, fin: finAnterior };
+};
+
+/** Minutos desde las 00:00 → "12:00" (y 24:00 → "00:00"). */
+export const formatMinutes = (minutes: number): string =>
+  formatHora(
+    `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`,
+  );

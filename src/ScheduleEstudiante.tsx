@@ -13,7 +13,7 @@ import { CalendarSearch, Menu, Plus } from "lucide-react";
 import { LogoWordmark } from "./components/brand/Logo";
 import AgregarMateriasPanel from "./components/agregar/AgregarMateriasPanel";
 import WeeklySchedule from "./components/WeeklySchedule";
-import MobileWeeklySchedule from "./components/MobileWeeklySchedule";
+import MobileDaySchedule, { DayStrip } from "./components/MobileDaySchedule";
 import ProfileSwitcher from "./components/ProfileSwitcher";
 import SemestreSwitcher from "./components/SemestreSwitcher";
 import ExportMenu from "./components/ExportMenu";
@@ -43,7 +43,9 @@ import {
 } from "./lib/utils";
 import {
   formatDuration,
+  getDefaultDayIndex,
   getHourRange,
+  getTodayIndex,
   getWeeklyMinutes,
   RangoHorario,
 } from "./lib/schedule";
@@ -112,6 +114,9 @@ function ScheduleEstudiante() {
     isRango,
   );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  // Mobile muestra un día a la vez: al abrir, hoy (o el lunes si es domingo).
+  const [selectedDay, setSelectedDay] = useState(() => getDefaultDayIndex());
+  const todayIndex = getTodayIndex() < 6 ? getTodayIndex() : null;
   const [agregarOpen, setAgregarOpen] = useState(false);
   const agregarButtonRef = useRef<HTMLElement | null>(null);
   const agregarTitleId = useId();
@@ -521,10 +526,23 @@ function ScheduleEstudiante() {
                   />
                 </div>
                 <div className="lg:hidden">
-                  <MobileWeeklySchedule
-                    selectedMaterias={materiasSeleccionadas}
-                    overrides={overrides}
+                  <DayStrip
+                    events={events}
+                    selectedDay={selectedDay}
+                    todayIndex={todayIndex}
+                    onSelectDay={setSelectedDay}
+                    className="-mx-2"
+                  />
+                  <MobileDaySchedule
+                    events={events}
+                    dayIndex={selectedDay}
+                    isToday={selectedDay === todayIndex}
+                    highlightedMateria={config?.materia.materiaNombre ?? null}
                     onEventClick={(event) => openConfigFromEvent(event)}
+                    onSwipe={(delta) =>
+                      setSelectedDay((d) => Math.min(5, Math.max(0, d + delta)))
+                    }
+                    className="pb-28"
                   />
                 </div>
               </>
