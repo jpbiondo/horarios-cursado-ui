@@ -90,8 +90,11 @@ export default function MobileWeeklySchedule({
                 const leftBorder = getEventAccent(event.color);
 
                 const lastSpace = event.desc.lastIndexOf(" ");
-                const subjectName =
-                  lastSpace > 0 ? event.desc.slice(0, lastSpace) : event.desc;
+                const subjectName = event.customShortTitle
+                  ? event.shortTitle
+                  : lastSpace > 0
+                    ? event.desc.slice(0, lastSpace)
+                    : event.desc;
 
                 return (
                   <div

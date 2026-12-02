@@ -185,7 +185,7 @@ const WeeklySchedule = ({
                 // nombre completo ni la hora al lado.
                 const narrow = laneCount > 1;
                 const name =
-                  preferShortNames || compact || narrow
+                  event.customShortTitle || preferShortNames || compact || narrow
                     ? event.shortTitle || event.materiaNombre
                     : event.materiaNombre;
                 const style: React.CSSProperties = {

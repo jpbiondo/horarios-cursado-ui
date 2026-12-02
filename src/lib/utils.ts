@@ -136,6 +136,7 @@ export const parseCarreraMateriasToEvents = (
         comisionNombre: materia.comisionNombre,
         materiaNombre: materia.materiaNombre,
         shortTitle,
+        customShortTitle: Boolean(override?.nombreCorto),
       });
     }
   }

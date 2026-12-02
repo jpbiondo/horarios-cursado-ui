@@ -254,6 +254,7 @@ describe("overrides de materia", () => {
     });
     expect(events).toHaveLength(1);
     expect(events[0].shortTitle).toBe("Alg");
+    expect(events[0].customShortTitle).toBe(true);
     expect(events[0].materiaNombre).toBe("Álgebra");
   });
 

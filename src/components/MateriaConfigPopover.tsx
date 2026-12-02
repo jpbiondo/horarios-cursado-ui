@@ -151,7 +151,8 @@ function ConfigBody({
             className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           />
           <p id={nombreHelpId} className="mt-1.5 text-xs text-muted-foreground">
-            Se usa cuando el bloque es angosto y en la imagen exportada.
+            Si lo completás, se usa en todos los bloques. Si no, sólo donde no
+            entra el nombre completo y en la imagen exportada.
           </p>
         </div>
 
