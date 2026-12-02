@@ -151,7 +151,7 @@ function ScheduleEstudiante() {
     ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasVisibles))} de cursado`
     : "Todavía no agregaste materias";
 
-  const handleExportPng = async (strategy: string) => {
+  const handleExportPng = async (strategy: "recortado" | "completo") => {
     if (!hasSelectedMaterias) return;
     const ref =
       strategy === "completo"
@@ -339,7 +339,9 @@ function ScheduleEstudiante() {
   const renderExport = (iconOnly: boolean) => (
     <ExportMenu
       iconOnly={iconOnly}
-      hasSelectedMaterias={hasSelectedMaterias}
+      profileName={activeProfile?.name ?? "Perfil"}
+      materias={materiasVisibles}
+      semestreId={activeSemestreId}
       onExportPng={handleExportPng}
     />
   );

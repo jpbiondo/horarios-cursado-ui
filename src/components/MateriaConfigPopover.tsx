@@ -218,7 +218,7 @@ function ConfigBody({
             aria-checked={oculta}
             onClick={() => onChangeOverride({ oculta: !oculta || undefined })}
             className={cn(
-              "relative h-5 w-[34px] shrink-0 rounded-full outline-none transition-colors motion-reduce:transition-none",
+              "relative h-5 w-8.5 shrink-0 rounded-full outline-none transition-colors motion-reduce:transition-none",
               "focus-visible:ring-[3px] focus-visible:ring-ring/50",
               oculta ? "bg-foreground" : "bg-input",
             )}

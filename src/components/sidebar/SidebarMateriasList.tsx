@@ -18,7 +18,7 @@ export const COMPACT_LIST_THRESHOLD = 8;
 const normalize = (text: string) =>
   text
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
 interface SidebarMateriasListProps {

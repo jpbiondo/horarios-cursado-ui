@@ -132,7 +132,12 @@ const WeeklySchedule = ({
       </div>
 
       <div
-        className="relative grid flex-1 gap-x-2 py-2"
+        // Con alto fijo (export) no puede ser flex-1: la base 0 del flex le
+        // gana a la altura y la grilla colapsa.
+        className={cn(
+          "relative grid gap-x-2 py-2",
+          hourHeightRem ? "shrink-0" : "flex-1",
+        )}
         style={{ gridTemplateColumns: columns, ...bodyStyle }}
       >
         {/* Columna de horas */}

@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   haySuperposicionHorarios,
   parseCarreraMateriasToEvents,
-  buildIcsFromMaterias,
   getNombreCorto,
   resolveMateriaColors,
   getHours,
@@ -180,74 +179,6 @@ describe("parseCarreraMateriasToEvents (scheduling)", () => {
     ]);
     const events = parseCarreraMateriasToEvents([materia]);
     expect(events[0].color).toBe(events[1].color);
-  });
-});
-
-describe("buildIcsFromMaterias (export)", () => {
-  const semesterStart = new Date(2026, 0, 1);
-
-  it("returns empty string for empty materias", () => {
-    expect(buildIcsFromMaterias([], semesterStart)).toBe("");
-  });
-
-  it("produces valid ICS with VCALENDAR and VEVENT structure", () => {
-    const materia = createMateria("Física", "A", [
-      { dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    expect(ics).toContain("BEGIN:VCALENDAR");
-    expect(ics).toContain("END:VCALENDAR");
-    expect(ics).toContain("VERSION:2.0");
-    expect(ics).toContain("PRODID:-//horarios-calendario-ui");
-    expect(ics).toContain("BEGIN:VEVENT");
-    expect(ics).toContain("END:VEVENT");
-    expect(ics).toContain("SUMMARY:Física A");
-    expect(ics).toContain("RRULE:FREQ=WEEKLY");
-  });
-
-  it("includes correct DTSTART and DTEND for each event", () => {
-    const materia = createMateria("Matemática", "B", [
-      { dia: "Martes", horaDesde: "14:00", horaHasta: "16:30" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    expect(ics).toMatch(/DTSTART:\d{8}T\d{6}/);
-    expect(ics).toMatch(/DTEND:\d{8}T\d{6}/);
-  });
-
-  it("generates unique UIDs per horario", () => {
-    const materia = createMateria("Física", "A", [
-      { dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" },
-      { dia: "Miércoles", horaDesde: "08:00", horaHasta: "10:00" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    const uidMatches = ics.match(/UID:([^\r\n]+)/g);
-    expect(uidMatches).toHaveLength(2);
-    expect(uidMatches![0]).not.toBe(uidMatches![1]);
-  });
-
-  it("handles materia with HH:MM:SS format", () => {
-    const materia = createMateria("Física", "A", [
-      {
-        dia: "Lunes",
-        horaDesde: "08:30:00",
-        horaHasta: "10:45:00",
-      },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-    expect(ics).toContain("BEGIN:VEVENT");
-    expect(ics).toContain("SUMMARY:Física A");
-  });
-
-  it("includes UNTIL in RRULE with semester end", () => {
-    const materia = createMateria("Física", "A", [
-      { dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" },
-    ]);
-    const ics = buildIcsFromMaterias([materia], semesterStart);
-
-    expect(ics).toMatch(/RRULE:FREQ=WEEKLY;UNTIL=\d{8}T\d{6}Z/);
   });
 });
 
