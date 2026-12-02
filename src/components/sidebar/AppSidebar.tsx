@@ -60,7 +60,6 @@ export default function AppSidebar({
           <TooltipTrigger asChild>
             <Button
               size="icon"
-              shape="circle"
               variant={agregarExpanded ? "secondary" : "default"}
               aria-label={`Agregar materias (${shortcutLabel()})`}
               aria-expanded={agregarExpanded}
