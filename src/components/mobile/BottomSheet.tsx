@@ -22,6 +22,10 @@ interface BottomSheetProps {
   className?: string;
   bodyClassName?: string;
   footerClassName?: string;
+  style?: React.CSSProperties;
+  /** Lo pasa a SheetContent (p. ej. `data-agregar-panel`). */
+  contentProps?: React.HTMLAttributes<HTMLDivElement> &
+    Record<`data-${string}`, unknown>;
 }
 
 /**
@@ -39,10 +43,14 @@ export default function BottomSheet({
   className,
   bodyClassName,
   footerClassName,
+  style,
+  contentProps,
 }: BottomSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        {...contentProps}
+        style={style}
         side="bottom"
         className={cn(
           "max-h-[92dvh] gap-0 rounded-t-xl p-0 lg:hidden",

@@ -29,15 +29,10 @@ import {
 import SidebarMateriasList from "./components/sidebar/SidebarMateriasList";
 import { Button } from "./components/ui/button";
 import { Switcher, SwitcherItem } from "./components/ui/switcher";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from "./components/ui/sheet";
 import { useProfiles } from "./hooks/useProfiles";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 import { useMediaQuery } from "./hooks/useMediaQuery";
+import { useKeyboardInset } from "./hooks/useKeyboardInset";
 import {
   SEMESTRE_FIJO_ID,
   SEMESTRES,
@@ -129,6 +124,7 @@ function ScheduleEstudiante() {
   const [agregarOpen, setAgregarOpen] = useState(false);
   const agregarButtonRef = useRef<HTMLElement | null>(null);
   const agregarTitleId = useId();
+  const keyboard = useKeyboardInset(agregarOpen && !isDesktop);
   const [config, setConfig] = useState<{
     materia: MateriaByComisionDTO;
     anchor: HTMLElement | null;
@@ -647,28 +643,31 @@ function ScheduleEstudiante() {
         }}
       />
 
-      {/* Mobile: el mismo contenido en una hoja inferior. */}
-      <Sheet
+      {/* Mobile: el mismo panel, reordenado para una mano. El pie sigue al
+          teclado: con él abierto, la hoja se achica y sube. */}
+      <BottomSheet
         open={agregarOpen && !isDesktop}
         onOpenChange={(open) => (open ? openAgregar() : closeAgregar())}
+        title="Agregar materias"
+        srDescription="Buscá por materia o comisión, o filtrá por año"
+        className="h-[88dvh]"
+        bodyClassName="flex flex-col overflow-hidden p-0 pb-0"
+        style={
+          keyboard.height !== null
+            ? { bottom: keyboard.inset, maxHeight: keyboard.height - 8 }
+            : undefined
+        }
+        contentProps={{ "data-agregar-panel": true }}
       >
-        <SheetContent
-          side="bottom"
-          className="h-[88dvh] gap-0 rounded-t-xl p-0 [&>button:last-child]:hidden"
-          data-agregar-panel
-        >
-          <SheetTitle className="sr-only">Agregar materias</SheetTitle>
-          <SheetDescription className="sr-only">
-            Buscá por materia o comisión, o filtrá por año
-          </SheetDescription>
-          <AgregarMateriasPanel
-            semestreId={activeSemestreId}
-            selectedMaterias={materiasSeleccionadas}
-            onAdd={addMaterias}
-            onClose={closeAgregar}
-          />
-        </SheetContent>
-      </Sheet>
+        <AgregarMateriasPanel
+          layout="mobile"
+          showHeader={false}
+          semestreId={activeSemestreId}
+          selectedMaterias={materiasSeleccionadas}
+          onAdd={addMaterias}
+          onClose={closeAgregar}
+        />
+      </BottomSheet>
 
       {/* Mobile: las tres acciones, en la zona del pulgar. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background from-60% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 lg:hidden">
