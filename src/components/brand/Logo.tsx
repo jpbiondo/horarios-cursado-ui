@@ -1,82 +1,55 @@
 import { cn } from "@/lib/utils";
 
 /**
- * El conejo señalando un reloj-engranaje (canvas "Logo conejo", silueta). Se
- * dibuja con `currentColor`, así que toma el color del texto y se invierte
- * solo en modo oscuro. Los huecos (ojo, esfera del reloj) se pintan con
- * `--logo-paper`, que tiene que coincidir con el fondo donde va el logo.
+ * Logos de Horarios UTN (canvas del rediseño, página "Logo"). Los dos se
+ * dibujan con `currentColor`: toman el color del texto y se invierten solos en
+ * modo oscuro, sin un PNG por tema.
  */
-export function LogoMark({
-  className,
-  title,
-}: {
-  className?: string;
-  /** Sin título es decorativo (cuando va al lado del nombre). */
-  title?: string;
-}) {
+
+/**
+ * HORARIOS UTN en Inter Black convertida a formas: la primera O lleva orejas
+ * de conejo y la segunda es la tuerca-reloj. Es el logo normal.
+ */
+export function LogoWordmark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 120 120"
-      className={cn("shrink-0", className)}
-      role={title ? "img" : undefined}
-      aria-label={title}
-      aria-hidden={title ? undefined : true}
+      role="img"
+      aria-label="Horarios UTN"
+      viewBox="0 0 16596 2366"
+      className={cn("h-6 w-auto shrink-0", className)}
     >
-      <g fill="currentColor">
-        <ellipse cx="46" cy="20" rx="5.5" ry="17" transform="rotate(-20 46 20)" />
-        <ellipse cx="55" cy="18" rx="5.5" ry="17" transform="rotate(-8 55 18)" />
-        <ellipse cx="58" cy="42" rx="13" ry="11" />
-        <circle cx="67" cy="45" r="6.5" />
-        <ellipse cx="52" cy="76" rx="16" ry="22" />
-        <ellipse cx="48" cy="100" rx="8" ry="5" />
-        <ellipse cx="62" cy="101" rx="9" ry="4.5" />
-        <circle cx="36" cy="84" r="6" />
-        <circle cx="88" cy="84" r="12" />
-        <rect x="85.5" y="66" width="5" height="5" rx="1" />
-      </g>
-      {/* Los dientes del engranaje: el guiño a la ingeniería. */}
-      <circle
-        cx="88"
-        cy="84"
-        r="14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeDasharray="3.6 3.73"
-      />
-      <g stroke="currentColor" strokeLinecap="round" fill="none">
-        <path d="M58 74L78 84" strokeWidth="6" />
-        <path d="M60 62L72 64" strokeWidth="6" />
-        <path d="M72 64L77 69" strokeWidth="3.5" />
-        <circle cx="88" cy="63" r="2.5" strokeWidth="2" />
-      </g>
-      <circle cx="88" cy="84" r="8.5" fill="var(--logo-paper, var(--background))" />
-      <path
-        d="M88 84V78M88 84l4 3"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <circle cx="62" cy="40" r="2" fill="var(--logo-paper, var(--background))" />
+      <path fill="currentColor" d="M116 2336V846H469V1431H1064V846H1416V2336H1064V1719H469V2336Z M2365 2356Q2164 2356 2003.5 2267.0Q1843 2178 1749.0 2007.0Q1655 1836 1655 1592Q1655 1346 1749.0 1175.0Q1843 1004 2003.5 915.0Q2164 826 2365 826Q2565 826 2725.5 915.0Q2886 1004 2979.5 1175.0Q3073 1346 3073 1592Q3073 1837 2979.5 2008.0Q2886 2179 2725.5 2267.5Q2565 2356 2365 2356ZM2365 2046Q2473 2046 2551.0 1994.0Q2629 1942 2671.0 1840.5Q2713 1739 2713 1592Q2713 1444 2671.0 1342.0Q2629 1240 2551.0 1188.0Q2473 1136 2365 1136Q2256 1136 2178.0 1188.5Q2100 1241 2058.0 1342.5Q2016 1444 2016 1592Q2016 1739 2058.0 1840.0Q2100 1941 2178.0 1993.5Q2256 2046 2365 2046Z M 2033.9,1004.2 C 1879.9,674.2 1857.9,212.1 2011.9,80.1 C 2166.0,-29.9 2320.0,388.1 2342.0,872.2 Z M 2408.0,872.2 C 2452.0,454.1 2628.0,102.1 2826.1,102.1 C 3024.1,124.1 2892.1,586.2 2694.1,1004.2 Z M3312 2336V846H3922Q4090 846 4212.0 906.5Q4334 967 4399.5 1078.0Q4465 1189 4465 1341Q4465 1494 4398.0 1602.5Q4331 1711 4207.0 1767.0Q4083 1823 3912 1823H3523V1544H3848Q3931 1544 3986.5 1522.0Q4042 1500 4070.5 1455.0Q4099 1410 4099 1341Q4099 1271 4070.5 1225.0Q4042 1179 3986.0 1155.5Q3930 1132 3847 1132H3665V2336ZM4130 2336 3767 1655H4145L4517 2336Z M4639 2336 5136 846H5609L6121 2336H5725L5518 1685Q5468 1522 5421.5 1338.5Q5375 1155 5328 958H5407Q5362 1156 5320.0 1339.5Q5278 1523 5231 1685L5031 2336ZM4977 2019V1749H5784V2019Z M6324 2336V846H6934Q7102 846 7224.0 906.5Q7346 967 7411.5 1078.0Q7477 1189 7477 1341Q7477 1494 7410.0 1602.5Q7343 1711 7219.0 1767.0Q7095 1823 6924 1823H6535V1544H6860Q6943 1544 6998.5 1522.0Q7054 1500 7082.5 1455.0Q7111 1410 7111 1341Q7111 1271 7082.5 1225.0Q7054 1179 6998.0 1155.5Q6942 1132 6859 1132H6677V2336ZM7142 2336 6779 1655H7157L7529 2336Z M8073 846V2336H7720V846Z M10891.691 2356Q10705.691 2356 10567.691 2300.0Q10429.691 2244 10352.691 2130.0Q10275.691 2016 10272.691 1844H10611.691Q10616.691 1916 10651.191 1965.0Q10685.691 2014 10746.191 2038.5Q10806.691 2063 10887.691 2063Q10960.691 2063 11013.691 2043.0Q11066.691 2023 11095.191 1987.0Q11123.691 1951 11123.691 1903Q11123.691 1860 11097.191 1830.0Q11070.691 1800 11017.691 1777.0Q10964.691 1754 10882.691 1736L10724.691 1699Q10531.691 1655 10421.691 1555.0Q10311.691 1455 10311.691 1287Q10311.691 1149 10386.691 1045.0Q10461.691 941 10592.191 883.5Q10722.691 826 10891.691 826Q11064.691 826 11191.691 884.5Q11318.691 943 11388.691 1047.5Q11458.691 1152 11460.691 1290H11121.691Q11114.691 1209 11055.691 1164.0Q10996.691 1119 10890.691 1119Q10820.691 1119 10772.691 1137.5Q10724.691 1156 10700.691 1188.5Q10676.691 1221 10676.691 1263Q10676.691 1309 10703.691 1340.5Q10730.691 1372 10780.691 1393.0Q10830.691 1414 10896.691 1429L11025.691 1459Q11133.691 1482 11218.191 1521.5Q11302.691 1561 11361.191 1616.0Q11419.691 1671 11450.191 1743.0Q11480.691 1815 11480.691 1904Q11480.691 2045 11410.191 2146.5Q11339.691 2248 11208.191 2302.0Q11076.691 2356 10891.691 2356Z"/>
+      <path fill="currentColor" fillRule="evenodd" d="M10033.52,1514.50 Q10077.69,1591.00 10033.52,1667.50 L9680.19,2279.50 Q9636.02,2356.00 9547.68,2356.00 L8841.01,2356.00 Q8752.67,2356.00 8708.51,2279.50 L8355.17,1667.50 Q8311.00,1591.00 8355.17,1514.50 L8708.51,902.50 Q8752.67,826.00 8841.01,826.00 L9547.68,826.00 Q9636.02,826.00 9680.19,902.50 Z M8691.35,1591.00 a503.0,503.0 0 1,0 1006.0,0 a503.0,503.0 0 1,0 -1006.0,0Z"/>
+      <path d="M9194,1591 L9194,1279 M9194,1591 L9446,1651" stroke="currentColor" strokeWidth="121" strokeLinecap="round" fill="none"/>
+      <circle cx="9194" cy="1591" r="97" fill="currentColor"/>
+      <path fill="currentColor" d="M12816.691 2355Q12628.691 2355 12487.191 2287.5Q12345.691 2220 12267.191 2096.5Q12188.691 1973 12188.691 1807V846H12541.691V1778Q12541.691 1856 12576.691 1917.0Q12611.691 1978 12673.191 2012.5Q12734.691 2047 12816.691 2047Q12898.691 2047 12961.191 2012.5Q13023.691 1978 13058.191 1917.0Q13092.691 1856 13092.691 1778V846H13445.691V1807Q13445.691 1973 13366.691 2096.5Q13287.691 2220 13146.191 2287.5Q13004.691 2355 12816.691 2355Z M13667.691 1134V846H14921.691V1134H14470.691V2336H14118.691V1134Z M15143.691 2336V846H15531.691L15947.691 1519Q15987.691 1586 16026.191 1657.5Q16064.691 1729 16102.691 1816.0Q16140.691 1903 16179.691 2016H16146.691Q16140.691 1934 16134.191 1834.0Q16127.691 1734 16122.691 1639.5Q16117.691 1545 16117.691 1480V846H16479.691V2336H16090.691L15709.691 1719Q15658.691 1634 15617.191 1558.0Q15575.691 1482 15534.191 1393.0Q15492.691 1304 15436.691 1184H15477.691Q15484.691 1291 15491.191 1392.5Q15497.691 1494 15501.691 1578.5Q15505.691 1663 15505.691 1719V2336Z"/>
     </svg>
   );
 }
 
-/** Conejo + nombre: para cuando hay lugar (barra abierta, header mobile). */
-export function LogoLockup({ className }: { className?: string }) {
+/**
+ * La tuerca-reloj con orejas de conejo, sola. Para cuando no entra el nombre
+ * (barra contraída, favicon).
+ */
+export function LogoMark({
+  className,
+  title = "Horarios UTN",
+}: {
+  className?: string;
+  title?: string;
+}) {
   return (
-    <span
+    <svg
       role="img"
-      aria-label="Horarios UTN"
-      className={cn("flex items-center gap-1.5 text-foreground", className)}
+      aria-label={title}
+      viewBox="38 4 124 180"
+      className={cn("h-9 w-auto shrink-0", className)}
     >
-      <LogoMark className="size-10" />
-      <span
-        aria-hidden="true"
-        className="whitespace-nowrap text-[15px] font-bold leading-none tracking-[0.04em]"
-      >
-        HORARIOS UTN
-      </span>
-    </span>
+      <path fill="currentColor" d="M70,96 C56,66 54,24 68,12 C82,2 96,40 98,84 Z"/>
+      <path fill="currentColor" d="M104,84 C108,46 124,14 142,14 C160,16 148,58 130,96 Z"/>
+      <path fill="currentColor" fillRule="evenodd" d="M154.52,123.97 Q158.00,130.00 154.52,136.03 L132.48,174.20 Q129.00,180.23 122.04,180.23 L77.96,180.23 Q71.00,180.23 67.52,174.20 L45.48,136.03 Q42.00,130.00 45.48,123.97 L67.52,85.80 Q71.00,79.77 77.96,79.77 L122.04,79.77 Q129.00,79.77 132.48,85.80 Z M71.00,130.00 a29,29 0 1,0 58,0 a29,29 0 1,0 -58,0Z"/>
+      <path d="M100,130 L100,112 M100,130 L114,134" stroke="currentColor" strokeWidth="7" strokeLinecap="round" fill="none"/>
+      <circle cx="100" cy="130" r="5" fill="currentColor"/>
+    </svg>
   );
 }

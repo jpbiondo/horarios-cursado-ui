@@ -3,7 +3,7 @@ import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { CalendarSearch, Menu, Plus } from "lucide-react";
-import { LogoLockup } from "./components/brand/Logo";
+import { LogoWordmark } from "./components/brand/Logo";
 import AgregarMateriasPanel from "./components/agregar/AgregarMateriasPanel";
 import WeeklySchedule from "./components/WeeklySchedule";
 import MobileWeeklySchedule from "./components/MobileWeeklySchedule";
@@ -390,7 +390,7 @@ function ScheduleEstudiante() {
           >
             <Menu />
           </Button>
-          <LogoLockup className="[--logo-paper:var(--background)]" />
+          <LogoWordmark className="ml-1 text-foreground" />
         </div>
 
         <main className="flex min-h-0 flex-1 flex-col px-4 pb-4 lg:px-6">
