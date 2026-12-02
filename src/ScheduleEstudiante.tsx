@@ -21,7 +21,7 @@ import MateriaConfigPopover from "./components/MateriaConfigPopover";
 import MateriaPersonalizadaDialog from "./components/MateriaPersonalizadaDialog";
 import AppSidebar from "./components/sidebar/AppSidebar";
 import BottomSheet from "./components/mobile/BottomSheet";
-import { ThemeToggle } from "./components/ui/ThemeToggle";
+import ProfileSheet from "./components/mobile/ProfileSheet";
 import {
   SIDEBAR_COLLAPSED_WIDTH_PX,
   SIDEBAR_WIDTH_PX,
@@ -603,27 +603,49 @@ function ScheduleEstudiante() {
         open={misMateriasOpen && !isDesktop}
         onOpenChange={setMisMateriasOpen}
         title="Mis materias"
-        srDescription="Las materias de este perfil"
+        description={summary}
       >
-        {materiasList}
+        <SidebarMateriasList
+          variant="sheet"
+          materias={materiasSeleccionadas}
+          colorOf={colorOf}
+          onOpenOptions={openConfig}
+          onRemoveAll={() => {
+            setMisMateriasOpen(false);
+            removeAll();
+          }}
+          onAgregarPersonalizada={openPersonalizada}
+          personalizadaOpen={personalizada !== null}
+        />
       </BottomSheet>
-      <BottomSheet
+      <ExportMenu
+        asSheet
         open={exportOpen && !isDesktop}
         onOpenChange={setExportOpen}
-        title={`Exportar ${activeProfile?.name ?? "Perfil"}`}
-        srDescription="Agregar el horario a tu calendario o descargarlo"
-      >
-        {renderExport(false)}
-      </BottomSheet>
-      <BottomSheet
+        profileName={activeProfile?.name ?? "Perfil"}
+        materias={materiasSeleccionadas}
+        semestreId={activeSemestreId}
+        onExportPng={handleExportPng}
+      />
+      <ProfileSheet
         open={perfilOpen && !isDesktop}
         onOpenChange={setPerfilOpen}
-        title="Perfil y cuatrimestre"
-        srDescription="Cambiar de perfil o de cuatrimestre"
-      >
-        {profileSlot}
-        <ThemeToggle />
-      </BottomSheet>
+        profiles={profiles}
+        activeProfile={activeProfile}
+        activeSemestreId={activeSemestreId}
+        onSelectSemestre={setActiveSemestreId}
+        onSelectProfile={setActiveProfile}
+        onCreateProfile={createProfile}
+        onRenameProfile={renameProfile}
+        onDuplicateProfile={duplicateProfile}
+        onDeleteProfile={deleteProfile}
+        onRestoreProfile={restoreProfile}
+        onExportProfile={(id) => {
+          setActiveProfile(id);
+          setPerfilOpen(false);
+          setExportOpen(true);
+        }}
+      />
 
       {/* Mobile: el mismo contenido en una hoja inferior. */}
       <Sheet

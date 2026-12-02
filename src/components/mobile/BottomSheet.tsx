@@ -21,6 +21,7 @@ interface BottomSheetProps {
   footer?: React.ReactNode;
   className?: string;
   bodyClassName?: string;
+  footerClassName?: string;
 }
 
 /**
@@ -37,6 +38,7 @@ export default function BottomSheet({
   footer,
   className,
   bodyClassName,
+  footerClassName,
 }: BottomSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -89,7 +91,12 @@ export default function BottomSheet({
           {children}
         </div>
         {footer && (
-          <div className="shrink-0 border-t border-border px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+          <div
+            className={cn(
+              "shrink-0 border-t border-border px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3",
+              footerClassName,
+            )}
+          >
             {footer}
           </div>
         )}
