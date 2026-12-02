@@ -31,7 +31,10 @@ interface MateriaConfigPopoverProps {
   onClose: () => void;
   onChangeOverride: (patch: Partial<MateriaOverride>) => void;
   onRemove: (materia: MateriaByComisionDTO) => void;
-  /** Sólo para las personalizadas: abre el formulario con nombre y horarios. */
+  /**
+   * Abre el formulario de edición: nombre y horarios en las personalizadas,
+   * sólo los horarios en las de la base (por si la base los tiene mal).
+   */
   onEdit?: (materia: MateriaByComisionDTO) => void;
 }
 
@@ -74,8 +77,11 @@ function ConfigBody({
           {materia.nota && (
             <span className="block truncate">{materia.nota}</span>
           )}
+          {materia.horariosOriginales && (
+            <span className="block">Horario corregido por vos</span>
+          )}
         </Description>
-        {materia.personalizada && onEdit && (
+        {onEdit && (
           <Button
             type="button"
             variant="outline"
@@ -84,7 +90,9 @@ function ConfigBody({
             onClick={() => onEdit(materia)}
           >
             <Pencil />
-            Editar nombre y horarios
+            {materia.personalizada
+              ? "Editar nombre y horarios"
+              : "Corregir horarios"}
           </Button>
         )}
       </div>

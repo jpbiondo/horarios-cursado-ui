@@ -11,6 +11,11 @@ export interface MateriaByComisionDTO {
    * trabajo): no viene de la base.
    */
   personalizada?: boolean;
+  /**
+   * Sólo en las de la base cuyo horario corrigió el usuario (porque la base
+   * lo tiene mal): los horarios que trae la base, para poder volver a ellos.
+   */
+  horariosOriginales?: CarreraMateriaComisionHorario[];
   /** Aula o nota libre; sólo la tienen las personalizadas. */
   nota?: string;
 }

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
@@ -30,7 +37,10 @@ import { useProfiles } from "./hooks/useProfiles";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { SEMESTRE_FIJO_ID, SEMESTRES_SELECCIONABLES } from "./constants";
-import { parseCarreraMateriasToEvents, resolveMateriaColors } from "./lib/utils";
+import {
+  parseCarreraMateriasToEvents,
+  resolveMateriaColors,
+} from "./lib/utils";
 import {
   formatDuration,
   getHourRange,
@@ -39,6 +49,7 @@ import {
 } from "./lib/schedule";
 import { MateriaByComisionDTO } from "./types/MateriaByComisionDTO";
 import { EventColor } from "./lib/eventColors";
+import { restaurarHorarios } from "./lib/personalizada";
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isRango = (v: unknown): v is RangoHorario =>
@@ -231,11 +242,37 @@ function ScheduleEstudiante() {
   };
 
   const sameAs = (a: MateriaByComisionDTO, b: MateriaByComisionDTO) =>
-    a.materiaNombre === b.materiaNombre && a.comisionNombre === b.comisionNombre;
+    a.materiaNombre === b.materiaNombre &&
+    a.comisionNombre === b.comisionNombre;
 
-  const savePersonalizada = (materia: MateriaByComisionDTO, color: EventColor) => {
+  /** Cambia una materia de la base por otra con los horarios corregidos. */
+  const saveHorarios = (
+    prev: MateriaByComisionDTO,
+    materia: MateriaByComisionDTO,
+    mensaje: string,
+  ) => {
+    replaceMateria(prev, materia);
+    setPersonalizada(null);
+    toast(mensaje, {
+      action: {
+        label: "Deshacer",
+        onClick: () => replaceMateria(materia, prev),
+      },
+    });
+  };
+
+  const savePersonalizada = (
+    materia: MateriaByComisionDTO,
+    color: EventColor,
+  ) => {
     const prev = personalizada?.editing;
     if (!prev) return addPersonalizada(materia, color);
+    if (!prev.personalizada)
+      return saveHorarios(
+        prev,
+        materia,
+        `Guardaste los horarios de ${materia.materiaNombre}`,
+      );
     const resto = materiasSeleccionadas.filter((m) => !sameAs(m, prev));
     const auto = resolveMateriaColors([...resto, materia], {}).get(
       materia.materiaNombre,
@@ -260,7 +297,10 @@ function ScheduleEstudiante() {
     });
   };
 
-  const addPersonalizada = (materia: MateriaByComisionDTO, color: EventColor) => {
+  const addPersonalizada = (
+    materia: MateriaByComisionDTO,
+    color: EventColor,
+  ) => {
     const auto = resolveMateriaColors(
       [...materiasSeleccionadas, materia],
       {},
@@ -334,9 +374,15 @@ function ScheduleEstudiante() {
         }
         return;
       }
-      if (e.key === "Escape" && agregarOpen && isDesktop && !e.defaultPrevented) {
+      if (
+        e.key === "Escape" &&
+        agregarOpen &&
+        isDesktop &&
+        !e.defaultPrevented
+      ) {
         // Un popover o menú abierto encima se cierra primero.
-        if (document.querySelector("[data-radix-popper-content-wrapper]")) return;
+        if (document.querySelector("[data-radix-popper-content-wrapper]"))
+          return;
         e.preventDefault();
         closeAgregar();
       }
@@ -513,7 +559,9 @@ function ScheduleEstudiante() {
           className="absolute bottom-3 top-3 z-40 flex w-[468px] max-w-[calc(100vw-var(--panel-left)-12px)] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl animate-pop-in motion-reduce:animate-none"
           style={
             {
-              left: (collapsed ? SIDEBAR_COLLAPSED_WIDTH_PX : SIDEBAR_WIDTH_PX) + 12,
+              left:
+                (collapsed ? SIDEBAR_COLLAPSED_WIDTH_PX : SIDEBAR_WIDTH_PX) +
+                12,
               "--panel-left": `${(collapsed ? SIDEBAR_COLLAPSED_WIDTH_PX : SIDEBAR_WIDTH_PX) + 12}px`,
             } as React.CSSProperties
           }
@@ -583,6 +631,13 @@ function ScheduleEstudiante() {
         usedColors={[...colorMap.values()]}
         onClose={() => setPersonalizada(null)}
         onAdd={savePersonalizada}
+        onRestore={(materia) =>
+          saveHorarios(
+            materia,
+            restaurarHorarios(materia),
+            `${materia.materiaNombre} volvió a sus horarios originales`,
+          )
+        }
       />
 
       <MateriaConfigPopover
@@ -602,7 +657,11 @@ function ScheduleEstudiante() {
       {/* Grillas fuera de pantalla para el export a PNG: tamaño fijo, sin
           "hoy" ni "ahora", con nombres cortos. */}
       {hasSelectedMaterias && (
-        <div className="absolute -left-[99999px] top-0 w-[1320px]" aria-hidden="true" inert>
+        <div
+          className="absolute -left-[99999px] top-0 w-[1320px]"
+          aria-hidden="true"
+          inert
+        >
           <WeeklySchedule
             events={events}
             range={exportRangeCropped}

@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   Plus,
+  RotateCcw,
   X,
 } from "lucide-react";
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
@@ -19,16 +20,19 @@ import { NOMBRE_CORTO_MAX } from "@/lib/profilesStorage";
 import {
   borradorFromMateria,
   buildPersonalizada,
+  corregirHorarios,
   DIAS_SEMANA,
   ERROR_HORAS_INCOMPLETAS,
   getChoquePersonalizada,
   HORA_MINIMA,
+  horaMinimaCorreccion,
   HorarioBorrador,
   nextHorario,
   NOMBRE_PERSONALIZADA_MAX,
   NOTA_MAX,
   ordenarHorarios,
   PersonalizadaBorrador,
+  validarCorreccion,
   validarHorarios,
   validarNombre,
   validarPersonalizada,
@@ -50,13 +54,27 @@ interface MateriaPersonalizadaDialogProps {
    * repetidos. Al editar, sin la que se edita.
    */
   materias: MateriaByComisionDTO[];
-  /** Con una materia, el formulario la edita en lugar de crear una nueva. */
+  /**
+   * Con una materia, el formulario la edita en lugar de crear una nueva. Si
+   * es de la base, sólo se corrigen sus horarios: el nombre, la comisión y el
+   * color son de la base o del popover de configuración.
+   */
   editing?: { materia: MateriaByComisionDTO; color: EventColor } | null;
   /** Colores ya usados: el selector arranca en uno libre. */
   usedColors: string[];
   onClose: () => void;
   onAdd: (materia: MateriaByComisionDTO, color: EventColor) => void;
+  /** Vuelve una materia de la base a los horarios que trae la base. */
+  onRestore?: (materia: MateriaByComisionDTO) => void;
 }
+
+/** El título del formulario según lo que se está haciendo. */
+const tituloDe = (editing: MateriaPersonalizadaDialogProps["editing"]) =>
+  !editing
+    ? "Materia personalizada"
+    : editing.materia.personalizada
+      ? "Editar materia personalizada"
+      : "Corregir horarios";
 
 const sectionLabel =
   "mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground";
@@ -89,6 +107,7 @@ function FormBody({
   editing,
   onClose,
   onAdd,
+  onRestore,
   titleAs: Title,
   descriptionAs: Description,
 }: Omit<MateriaPersonalizadaDialogProps, "open" | "anchor" | "asSheet"> & {
@@ -96,6 +115,12 @@ function FormBody({
   descriptionAs: React.ElementType;
 }) {
   const baseId = useId();
+  // Una materia de la base: sólo se corrigen los horarios.
+  const corrigiendo =
+    editing && !editing.materia.personalizada ? editing.materia : null;
+  const horaMinima = corrigiendo
+    ? horaMinimaCorreccion(corrigiendo)
+    : HORA_MINIMA;
   const ids = {
     nombre: `${baseId}-nombre`,
     nombreError: `${baseId}-nombre-error`,
@@ -124,14 +149,21 @@ function FormBody({
   );
 
   // Al editar, el popover de configuración que se cierra devuelve el foco a
-  // su ancla después de que este abre; lo traemos de vuelta al nombre.
+  // su ancla después de que este abre; lo traemos de vuelta al primer campo:
+  // el nombre o, al corregir horarios, el primer día.
   const nombreRef = useRef<HTMLInputElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const t = setTimeout(() => nombreRef.current?.focus(), 0);
+    const t = setTimeout(
+      () =>
+        (
+          nombreRef.current ?? rowsRef.current?.querySelector("select")
+        )?.focus(),
+      0,
+    );
     return () => clearTimeout(t);
   }, []);
 
-  const rowsRef = useRef<HTMLDivElement>(null);
   const [focusRow, setFocusRow] = useState<string | null>(null);
   useEffect(() => {
     if (!focusRow) return;
@@ -141,12 +173,14 @@ function FormBody({
     setFocusRow(null);
   }, [focusRow]);
 
-  const nombreError = validarNombre(borrador.nombre, materias);
+  const nombreError = corrigiendo
+    ? null
+    : validarNombre(borrador.nombre, materias);
   const mostrarNombreError =
     nombreError !== null && (nombreTocado || borrador.nombre.trim() !== "");
   const erroresHorarios = useMemo(
-    () => validarHorarios(borrador.horarios),
-    [borrador.horarios],
+    () => validarHorarios(borrador.horarios, horaMinima),
+    [borrador.horarios, horaMinima],
   );
   const errorDe = (h: HorarioBorrador) => {
     const error = erroresHorarios.get(h.id);
@@ -155,7 +189,10 @@ function FormBody({
       return null;
     return error;
   };
-  const puedeGuardar = validarPersonalizada(borrador, materias) === null;
+  const puedeGuardar =
+    (corrigiendo
+      ? validarCorreccion(borrador.horarios, horaMinima)
+      : validarPersonalizada(borrador, materias)) === null;
   const choque = useMemo(
     () => getChoquePersonalizada(borrador.horarios, materias),
     [borrador.horarios, materias],
@@ -194,7 +231,12 @@ function FormBody({
       setHorariosTocados(new Set(borrador.horarios.map((h) => h.id)));
       return;
     }
-    onAdd(buildPersonalizada(borrador), color);
+    onAdd(
+      corrigiendo
+        ? corregirHorarios(corrigiendo, borrador.horarios)
+        : buildPersonalizada(borrador),
+      color,
+    );
   };
 
   const timeClass = cn(
@@ -206,7 +248,7 @@ function FormBody({
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-col">
       <div className="flex items-center justify-between pb-1 pl-4 pr-2.5 pt-3">
         <Title className="text-[15px] font-semibold leading-snug tracking-[-0.011em] text-foreground">
-          {editing ? "Editar materia personalizada" : "Materia personalizada"}
+          {tituloDe(editing)}
         </Title>
         <Button
           type="button"
@@ -220,59 +262,70 @@ function FormBody({
         </Button>
       </div>
       <Description className="mx-4 mb-3 text-[12.5px] leading-snug text-muted-foreground">
-        Para lo que no está en la base: una electiva de otra facultad, un
-        idioma, el trabajo.
+        {corrigiendo ? (
+          <>
+            <span className="font-medium text-foreground">
+              {corrigiendo.materiaNombre} · {corrigiendo.comisionNombre}
+            </span>
+            . Si el horario que cursás no es el que figura, cambialo acá: sólo
+            cambia en tu horario.
+          </>
+        ) : (
+          "Para lo que no está en la base: una electiva de otra facultad, un idioma, el trabajo."
+        )}
       </Description>
 
       <div className="flex flex-col gap-3.5 px-4 pb-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_84px] gap-2">
-          <div>
-            <label htmlFor={ids.nombre} className={sectionLabel}>
-              Nombre
-            </label>
-            <input
-              id={ids.nombre}
-              ref={nombreRef}
-              value={borrador.nombre}
-              maxLength={NOMBRE_PERSONALIZADA_MAX}
-              autoComplete="off"
-              autoFocus
-              placeholder="Alemán I"
-              aria-invalid={mostrarNombreError || undefined}
-              aria-describedby={
-                mostrarNombreError ? ids.nombreError : undefined
-              }
-              onChange={(e) => set({ nombre: e.target.value })}
-              onBlur={() => setNombreTocado(true)}
-              className={cn(fieldClass, "w-full")}
-            />
-          </div>
-          <div>
-            <label htmlFor={ids.corto} className={sectionLabel}>
-              Corto
-            </label>
-            <input
-              id={ids.corto}
-              value={borrador.corto}
-              maxLength={NOMBRE_CORTO_MAX}
-              autoComplete="off"
-              placeholder="ALE"
-              onChange={(e) => set({ corto: e.target.value })}
-              className={cn(fieldClass, "w-full")}
-            />
-          </div>
-          {mostrarNombreError && (
-            <div className="col-span-2 -mt-1">
-              <FieldError id={ids.nombreError}>{nombreError}</FieldError>
+        {!corrigiendo && (
+          <div className="grid grid-cols-[minmax(0,1fr)_84px] gap-2">
+            <div>
+              <label htmlFor={ids.nombre} className={sectionLabel}>
+                Nombre
+              </label>
+              <input
+                id={ids.nombre}
+                ref={nombreRef}
+                value={borrador.nombre}
+                maxLength={NOMBRE_PERSONALIZADA_MAX}
+                autoComplete="off"
+                autoFocus
+                placeholder="Alemán I"
+                aria-invalid={mostrarNombreError || undefined}
+                aria-describedby={
+                  mostrarNombreError ? ids.nombreError : undefined
+                }
+                onChange={(e) => set({ nombre: e.target.value })}
+                onBlur={() => setNombreTocado(true)}
+                className={cn(fieldClass, "w-full")}
+              />
             </div>
-          )}
-        </div>
+            <div>
+              <label htmlFor={ids.corto} className={sectionLabel}>
+                Corto
+              </label>
+              <input
+                id={ids.corto}
+                value={borrador.corto}
+                maxLength={NOMBRE_CORTO_MAX}
+                autoComplete="off"
+                placeholder="ALE"
+                onChange={(e) => set({ corto: e.target.value })}
+                className={cn(fieldClass, "w-full")}
+              />
+            </div>
+            {mostrarNombreError && (
+              <div className="col-span-2 -mt-1">
+                <FieldError id={ids.nombreError}>{nombreError}</FieldError>
+              </div>
+            )}
+          </div>
+        )}
 
         <fieldset>
           <legend className={sectionLabel}>
             Horarios
             <span className="ml-1.5 font-medium normal-case tracking-normal">
-              · de {HORA_MINIMA} a 00:00
+              · de {horaMinima} a 00:00
             </span>
           </legend>
           <div
@@ -411,54 +464,69 @@ function FormBody({
           </p>
         </fieldset>
 
-        <fieldset>
-          <legend className={sectionLabel}>Color</legend>
-          <div className="grid grid-cols-10 justify-items-center gap-1">
-            {EVENT_COLOR_PALETTE.map((c) => {
-              const selected = c === color;
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  aria-label={EVENT_COLOR_LABELS[c]}
-                  aria-pressed={selected}
-                  onClick={() => setColor(c)}
-                  className={cn(
-                    "flex size-6 items-center justify-center rounded-full text-white outline-none touch-manipulation",
-                    "transition-transform hover:scale-110 motion-reduce:transition-none motion-reduce:hover:scale-100",
-                    "focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    getEventSwatch(c),
-                    selected &&
-                      cn(
-                        "ring-2 ring-offset-2 ring-offset-popover",
-                        getEventRing(c),
-                      ),
-                  )}
-                >
-                  {selected && <Check className="size-3.5" strokeWidth={3} />}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
+        {!corrigiendo && (
+          <fieldset>
+            <legend className={sectionLabel}>Color</legend>
+            <div className="grid grid-cols-10 justify-items-center gap-1">
+              {EVENT_COLOR_PALETTE.map((c) => {
+                const selected = c === color;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={EVENT_COLOR_LABELS[c]}
+                    aria-pressed={selected}
+                    onClick={() => setColor(c)}
+                    className={cn(
+                      "flex size-6 items-center justify-center rounded-full text-white outline-none touch-manipulation",
+                      "transition-transform hover:scale-110 motion-reduce:transition-none motion-reduce:hover:scale-100",
+                      "focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      getEventSwatch(c),
+                      selected &&
+                        cn(
+                          "ring-2 ring-offset-2 ring-offset-popover",
+                          getEventRing(c),
+                        ),
+                    )}
+                  >
+                    {selected && <Check className="size-3.5" strokeWidth={3} />}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
 
-        <div>
-          <label htmlFor={ids.nota} className={sectionLabel}>
-            Aula o nota (opcional)
-          </label>
-          <input
-            id={ids.nota}
-            value={borrador.nota}
-            maxLength={NOTA_MAX}
-            autoComplete="off"
-            placeholder="Laboratorio de idiomas"
-            onChange={(e) => set({ nota: e.target.value })}
-            className={cn(fieldClass, "w-full")}
-          />
-        </div>
+        {!corrigiendo && (
+          <div>
+            <label htmlFor={ids.nota} className={sectionLabel}>
+              Aula o nota (opcional)
+            </label>
+            <input
+              id={ids.nota}
+              value={borrador.nota}
+              maxLength={NOTA_MAX}
+              autoComplete="off"
+              placeholder="Laboratorio de idiomas"
+              onChange={(e) => set({ nota: e.target.value })}
+              className={cn(fieldClass, "w-full")}
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-4 py-3">
+        {corrigiendo?.horariosOriginales && onRestore && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="mr-auto -ml-2 px-2 has-[>svg]:px-2"
+            onClick={() => onRestore(corrigiendo)}
+          >
+            <RotateCcw />
+            Restaurar
+          </Button>
+        )}
         <Button type="button" variant="outline" onClick={onClose}>
           Cancelar
         </Button>
@@ -474,9 +542,7 @@ export default function MateriaPersonalizadaDialog(
   props: MateriaPersonalizadaDialogProps,
 ) {
   const { open, anchor, asSheet, editing, onClose } = props;
-  const label = editing
-    ? "Editar materia personalizada"
-    : "Materia personalizada";
+  const label = tituloDe(editing);
   // Cambiar de materia con el formulario abierto lo vuelve a armar desde cero.
   const formKey = editing
     ? `${editing.materia.materiaNombre}|${editing.materia.comisionNombre}`

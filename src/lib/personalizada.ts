@@ -1,3 +1,4 @@
+import { CarreraMateriaComisionHorario } from "../types/Carrera";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 import { NOMBRE_CORTO_MAX } from "./profilesStorage";
 import { toMinutes } from "./schedule";
@@ -77,15 +78,21 @@ export const ordenarHorarios = (horarios: HorarioBorrador[]) =>
 
 export const ERROR_HORAS_INCOMPLETAS = "Completá las horas";
 
-/** El error de un horario solo, o `null` si está bien. */
-export const validarHorario = (h: HorarioBorrador): string | null => {
+/**
+ * El error de un horario solo, o `null` si está bien. `horaMinima` es la
+ * primera hora en la que puede empezar ("HH:MM").
+ */
+export const validarHorario = (
+  h: HorarioBorrador,
+  horaMinima: string = HORA_MINIMA,
+): string | null => {
   if (!HHMM.test(h.desde) || !HHMM.test(h.hasta))
     return ERROR_HORAS_INCOMPLETAS;
   const desde = toMinutes(h.desde);
   const hasta = finEnMinutos(h.hasta);
-  if (desde < MIN_MINUTOS)
-    return `Tiene que empezar a las ${HORA_MINIMA} o después`;
-  if (hasta < MIN_MINUTOS) return "Tiene que terminar a las 00:00 como máximo";
+  const minimo = toMinutes(horaMinima);
+  if (desde < minimo) return `Tiene que empezar a las ${horaMinima} o después`;
+  if (hasta < minimo) return "Tiene que terminar a las 00:00 como máximo";
   if (hasta <= desde) return "Tiene que terminar después de empezar";
   return null;
 };
@@ -96,10 +103,11 @@ export const validarHorario = (h: HorarioBorrador): string | null => {
  */
 export const validarHorarios = (
   horarios: HorarioBorrador[],
+  horaMinima: string = HORA_MINIMA,
 ): Map<string, string> => {
   const errores = new Map<string, string>();
   for (const h of horarios) {
-    const error = validarHorario(h);
+    const error = validarHorario(h, horaMinima);
     if (error) errores.set(h.id, error);
   }
   const validos = horarios.filter((h) => !errores.has(h.id));
@@ -145,7 +153,33 @@ export const validarPersonalizada = (
   return primero ?? null;
 };
 
-/** El borrador con el que se edita una personalizada ya agregada. */
+/** El error de los horarios de una materia de la base al corregirlos. */
+export const validarCorreccion = (
+  horarios: HorarioBorrador[],
+  horaMinima: string,
+): string | null => {
+  if (horarios.length === 0) return "Agregá al menos un horario";
+  const [primero] = validarHorarios(
+    ordenarHorarios(horarios),
+    horaMinima,
+  ).values();
+  return primero ?? null;
+};
+
+const sinAcentos = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/**
+ * El día como lo usa el formulario: la base podría escribirlo distinto
+ * ("MIERCOLES"), y el selector sólo conoce los de `DIAS_SEMANA`.
+ */
+const normalizarDia = (dia: string) =>
+  DIAS_SEMANA.find((d) => sinAcentos(d) === sinAcentos(dia)) ?? dia;
+
+/** El borrador con el que se edita una materia ya agregada. */
 export const borradorFromMateria = (
   m: MateriaByComisionDTO,
 ): PersonalizadaBorrador => ({
@@ -156,7 +190,7 @@ export const borradorFromMateria = (
       const hasta = h.horaHasta.substring(0, 5);
       return {
         id: newId(),
-        dia: h.dia,
+        dia: normalizarDia(h.dia),
         desde: h.horaDesde.substring(0, 5),
         hasta: hasta === MEDIANOCHE ? "00:00" : hasta,
       };
@@ -164,6 +198,15 @@ export const borradorFromMateria = (
   ),
   nota: m.nota ?? "",
 });
+
+const buildHorarios = (
+  horarios: HorarioBorrador[],
+): CarreraMateriaComisionHorario[] =>
+  ordenarHorarios(horarios).map((h) => ({
+    dia: h.dia,
+    horaDesde: h.desde,
+    horaHasta: h.hasta === "00:00" ? MEDIANOCHE : h.hasta,
+  }));
 
 export const buildPersonalizada = (
   b: PersonalizadaBorrador,
@@ -174,14 +217,63 @@ export const buildPersonalizada = (
     materiaNombre: b.nombre.trim(),
     comisionNombre: "",
     ...(corto && { materiaNombreAbrev: corto }),
-    horarios: ordenarHorarios(b.horarios).map((h) => ({
-      dia: h.dia,
-      horaDesde: h.desde,
-      horaHasta: h.hasta === "00:00" ? MEDIANOCHE : h.hasta,
-    })),
+    horarios: buildHorarios(b.horarios),
     personalizada: true,
     ...(nota && { nota }),
   };
+};
+
+/** "08:15:00" y "08:15" son la misma hora. */
+const claveHorarios = (horarios: CarreraMateriaComisionHorario[]) =>
+  horarios
+    .map(
+      (h) =>
+        `${sinAcentos(h.dia)} ${h.horaDesde.substring(0, 5)} ${h.horaHasta.substring(0, 5)}`,
+    )
+    .sort()
+    .join("|");
+
+/** Los horarios que trae la base, aunque se hayan corregido. */
+export const getHorariosOriginales = (m: MateriaByComisionDTO) =>
+  m.horariosOriginales ?? m.horarios;
+
+/**
+ * La materia de la base con los horarios corregidos por el usuario. Guarda
+ * los de la base para poder volver a ellos; si la corrección los deja igual,
+ * vuelve a ser la materia de la base tal cual.
+ */
+export const corregirHorarios = (
+  m: MateriaByComisionDTO,
+  horarios: HorarioBorrador[],
+): MateriaByComisionDTO => {
+  const originales = getHorariosOriginales(m);
+  const nuevos = buildHorarios(horarios);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { horariosOriginales: _, ...resto } = m;
+  if (claveHorarios(nuevos) === claveHorarios(originales))
+    return { ...resto, horarios: originales };
+  return { ...resto, horarios: nuevos, horariosOriginales: originales };
+};
+
+/** La materia de la base con los horarios que trae la base. */
+export const restaurarHorarios = (
+  m: MateriaByComisionDTO,
+): MateriaByComisionDTO => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { horariosOriginales: _, ...resto } = m;
+  return { ...resto, horarios: getHorariosOriginales(m) };
+};
+
+/**
+ * Desde qué hora se puede corregir una materia de la base: las 08:00, o
+ * antes si la base ya la tiene más temprano (en hora entera).
+ */
+export const horaMinimaCorreccion = (m: MateriaByComisionDTO): string => {
+  const primera = Math.min(
+    MIN_MINUTOS,
+    ...getHorariosOriginales(m).map((h) => toMinutes(h.horaDesde)),
+  );
+  return `${String(Math.floor(primera / 60)).padStart(2, "0")}:00`;
 };
 
 /**
@@ -195,7 +287,7 @@ export const getChoquePersonalizada = (
 ): { materia: string; minutos: number } | null => {
   let peor: { materia: string; minutos: number } | null = null;
   for (const h of horarios) {
-    if (validarHorario(h)) continue;
+    if (validarHorario(h, "00:00")) continue;
     const dia = getAbreviacionDia(h.dia);
     const desde = toMinutes(h.desde);
     const hasta = finEnMinutos(h.hasta);
