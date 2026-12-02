@@ -162,3 +162,28 @@ describe("helpers", () => {
     expect(icsFileName("Año más")).toBe("horario-utn-ano-mas.ics");
   });
 });
+
+describe("buildIcs: personalizadas", () => {
+  const trabajo = {
+    ...materia([["Lunes", "20:00", "24:00"]], "Trabajo", ""),
+    personalizada: true,
+    nota: "Oficina",
+  };
+  const lines = unfold(buildIcs({ materias: [trabajo], fechas, now })).split(
+    "\r\n",
+  );
+
+  it("termina a medianoche como las 00:00 del día siguiente", () => {
+    expect(lines).toContain(
+      "DTSTART;TZID=America/Argentina/Buenos_Aires:20260810T200000",
+    );
+    expect(lines).toContain(
+      "DTEND;TZID=America/Argentina/Buenos_Aires:20260811T000000",
+    );
+  });
+
+  it("no agrega comisión y suma la nota a la descripción", () => {
+    expect(lines).toContain("SUMMARY:Trabajo");
+    expect(lines).toContain("DESCRIPTION:Trabajo\\nOficina");
+  });
+});

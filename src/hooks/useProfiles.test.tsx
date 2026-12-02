@@ -257,3 +257,19 @@ describe("useProfiles: configuración de materias", () => {
     ).toEqual(["B", "A"]);
   });
 });
+
+describe("useProfiles: replaceMateria", () => {
+  it("reemplaza en el mismo lugar y mueve el override si cambió el nombre", () => {
+    const { result } = renderHook(() => useProfiles());
+    const a = materia("A");
+    const b = materia("B");
+    act(() => result.current.pushManyToMateriasSeleccionadas([a, b]));
+    act(() => result.current.setMateriaOverride("A", { color: "rose" }));
+
+    const a2 = { ...a, materiaNombre: "A bis" };
+    act(() => result.current.replaceMateria(a, a2));
+
+    expect(result.current.materiasSeleccionadas).toEqual([a2, b]);
+    expect(result.current.overrides).toEqual({ "A bis": { color: "rose" } });
+  });
+});

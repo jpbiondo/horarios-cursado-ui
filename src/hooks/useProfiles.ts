@@ -192,6 +192,28 @@ export function useProfiles() {
     [updateActiveProfileMaterias],
   );
 
+  /**
+   * Cambia una materia por otra en el mismo lugar de la lista (editar una
+   * personalizada). Si cambió el nombre, su color y nombre corto la siguen.
+   */
+  const replaceMateria = useCallback(
+    (prevMateria: MateriaByComisionDTO, nextMateria: MateriaByComisionDTO) => {
+      updateActiveProfile((p) => {
+        if (!p.materias.some((m) => sameMateria(m, prevMateria))) return p;
+        const materias = p.materias.map((m) =>
+          sameMateria(m, prevMateria) ? nextMateria : m,
+        );
+        const from = prevMateria.materiaNombre;
+        const to = nextMateria.materiaNombre;
+        if (from === to || !p.overrides[from]) return { ...p, materias };
+        const overrides = { ...p.overrides, [to]: p.overrides[from] };
+        delete overrides[from];
+        return { ...p, materias, overrides };
+      });
+    },
+    [updateActiveProfile],
+  );
+
   const deleteAllMateriasSeleccionadas = useCallback(() => {
     updateActiveProfileMaterias(() => []);
   }, [updateActiveProfileMaterias]);
@@ -348,6 +370,7 @@ export function useProfiles() {
     popFromMateriasSeleccionadas,
     popManyFromMateriasSeleccionadas,
     setMateriasSeleccionadas,
+    replaceMateria,
     deleteAllMateriasSeleccionadas,
     setActiveProfile,
     createProfile,

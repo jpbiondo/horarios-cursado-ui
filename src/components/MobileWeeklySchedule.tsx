@@ -2,6 +2,7 @@ import { CalendarSearch } from "lucide-react";
 import React, { useMemo } from "react";
 import { WEEKDAYS } from "../constants";
 import { parseCarreraMateriasToEvents } from "../lib/utils";
+import { formatHora } from "../lib/schedule";
 import { getEventAccent, getEventSurface } from "../lib/eventColors";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 import { MateriaOverride } from "../types/Profile";
@@ -107,7 +108,7 @@ export default function MobileWeeklySchedule({
                       className={`flex flex-1 flex-col gap-1.5 p-3 ${bgClass} rounded-r-lg`}
                     >
                       <span className="text-xs font-medium tabular-nums tracking-wide opacity-70">
-                        {event.startHour} - {event.endHour}
+                        {event.startHour} - {formatHora(event.endHour)}
                       </span>
                       <h3 className="text-[0.9375rem] font-semibold leading-snug tracking-[-0.011em]">
                         {subjectName}

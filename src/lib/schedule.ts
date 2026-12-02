@@ -11,6 +11,16 @@ export const toMinutes = (time: string): number => {
   return hours * 60 + minutes;
 };
 
+/**
+ * Una hora para mostrar: "08:15:00" → "08:15". Las personalizadas pueden
+ * terminar a medianoche, que se guarda como "24:00" para que la grilla la
+ * ubique al final del día; se muestra como "00:00".
+ */
+export const formatHora = (time: string) => {
+  const hhmm = time.substring(0, 5);
+  return hhmm === "24:00" ? "00:00" : hhmm;
+};
+
 export const formatHour = (hour: number) =>
   `${String(hour % 24).padStart(2, "0")}:00`;
 
@@ -114,7 +124,7 @@ export const formatHorarios = (materia: MateriaByComisionDTO): string =>
     )
     .map(
       (h) =>
-        `${capitalize(getAbreviacionDia(h.dia))} ${h.horaDesde.substring(0, 5)}–${h.horaHasta.substring(0, 5)}`,
+        `${capitalize(getAbreviacionDia(h.dia))} ${formatHora(h.horaDesde)}–${formatHora(h.horaHasta)}`,
     )
     .join(" · ");
 

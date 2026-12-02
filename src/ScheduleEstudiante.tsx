@@ -11,6 +11,7 @@ import ProfileSwitcher from "./components/ProfileSwitcher";
 import SemestreSwitcher from "./components/SemestreSwitcher";
 import ExportMenu from "./components/ExportMenu";
 import MateriaConfigPopover from "./components/MateriaConfigPopover";
+import MateriaPersonalizadaDialog from "./components/MateriaPersonalizadaDialog";
 import AppSidebar from "./components/sidebar/AppSidebar";
 import {
   SIDEBAR_COLLAPSED_WIDTH_PX,
@@ -37,6 +38,7 @@ import {
   RangoHorario,
 } from "./lib/schedule";
 import { MateriaByComisionDTO } from "./types/MateriaByComisionDTO";
+import { EventColor } from "./lib/eventColors";
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isRango = (v: unknown): v is RangoHorario =>
@@ -56,6 +58,7 @@ function ScheduleEstudiante() {
     pushManyToMateriasSeleccionadas,
     popFromMateriasSeleccionadas,
     deleteAllMateriasSeleccionadas,
+    replaceMateria,
     setActiveProfile,
     createProfile,
     renameProfile,
@@ -104,6 +107,11 @@ function ScheduleEstudiante() {
   const [config, setConfig] = useState<{
     materia: MateriaByComisionDTO;
     anchor: HTMLElement | null;
+  } | null>(null);
+  const [personalizada, setPersonalizada] = useState<{
+    anchor: HTMLElement | null;
+    /** La personalizada que se está editando; sin ella, se crea una nueva. */
+    editing?: MateriaByComisionDTO;
   } | null>(null);
 
   const colorMap = useMemo(
@@ -209,11 +217,76 @@ function ScheduleEstudiante() {
     });
   };
 
+  const openPersonalizada = (anchor: HTMLElement) => {
+    setConfig(null);
+    setAgregarOpen(false);
+    if (!isDesktop) setMobileSidebarOpen(false);
+    setPersonalizada({ anchor: isDesktop ? anchor : null });
+  };
+
+  const openEditPersonalizada = (materia: MateriaByComisionDTO) => {
+    const anchor = config?.anchor?.isConnected ? config.anchor : null;
+    setConfig(null);
+    setPersonalizada({ anchor: isDesktop ? anchor : null, editing: materia });
+  };
+
+  const sameAs = (a: MateriaByComisionDTO, b: MateriaByComisionDTO) =>
+    a.materiaNombre === b.materiaNombre && a.comisionNombre === b.comisionNombre;
+
+  const savePersonalizada = (materia: MateriaByComisionDTO, color: EventColor) => {
+    const prev = personalizada?.editing;
+    if (!prev) return addPersonalizada(materia, color);
+    const resto = materiasSeleccionadas.filter((m) => !sameAs(m, prev));
+    const auto = resolveMateriaColors([...resto, materia], {}).get(
+      materia.materiaNombre,
+    );
+    const prevColor = overrides[prev.materiaNombre]?.color;
+    replaceMateria(prev, materia);
+    // El nombre corto de una personalizada vive en la materia, no en el
+    // override: si quedó uno de antes, se descarta.
+    setMateriaOverride(materia.materiaNombre, {
+      color: color === auto ? undefined : color,
+      nombreCorto: undefined,
+    });
+    setPersonalizada(null);
+    toast(`Guardaste ${materia.materiaNombre}`, {
+      action: {
+        label: "Deshacer",
+        onClick: () => {
+          replaceMateria(materia, prev);
+          setMateriaOverride(prev.materiaNombre, { color: prevColor });
+        },
+      },
+    });
+  };
+
+  const addPersonalizada = (materia: MateriaByComisionDTO, color: EventColor) => {
+    const auto = resolveMateriaColors(
+      [...materiasSeleccionadas, materia],
+      {},
+    ).get(materia.materiaNombre);
+    pushToMateriasSeleccionadas(materia);
+    // El nombre es nuevo en el perfil: cualquier override con ese nombre es de
+    // una materia que ya se quitó, y no tiene que heredarse.
+    setMateriaOverride(materia.materiaNombre, {
+      color: color === auto ? undefined : color,
+      nombreCorto: undefined,
+    });
+    setPersonalizada(null);
+    toast(`Agregaste ${materia.materiaNombre}`, {
+      action: {
+        label: "Deshacer",
+        onClick: () => popFromMateriasSeleccionadas(materia),
+      },
+    });
+  };
+
   const openAgregar = () => {
     if (document.activeElement instanceof HTMLElement) {
       agregarButtonRef.current = document.activeElement;
     }
     setMobileSidebarOpen(false);
+    setPersonalizada(null);
     setAgregarOpen(true);
   };
 
@@ -304,6 +377,8 @@ function ScheduleEstudiante() {
       activeMateria={config?.materia.materiaNombre ?? null}
       onOpenOptions={openConfig}
       onRemoveAll={removeAll}
+      onAgregarPersonalizada={openPersonalizada}
+      personalizadaOpen={personalizada !== null}
     />
   );
 
@@ -486,6 +561,30 @@ function ScheduleEstudiante() {
         <Plus className="size-5" />
       </Button>
 
+      <MateriaPersonalizadaDialog
+        open={personalizada !== null}
+        anchor={personalizada?.anchor ?? null}
+        asSheet={!isDesktop}
+        materias={
+          personalizada?.editing
+            ? materiasSeleccionadas.filter(
+                (m) => !sameAs(m, personalizada.editing!),
+              )
+            : materiasSeleccionadas
+        }
+        editing={
+          personalizada?.editing
+            ? {
+                materia: personalizada.editing,
+                color: colorOf(personalizada.editing) as EventColor,
+              }
+            : null
+        }
+        usedColors={[...colorMap.values()]}
+        onClose={() => setPersonalizada(null)}
+        onAdd={savePersonalizada}
+      />
+
       <MateriaConfigPopover
         materia={config?.materia ?? null}
         anchor={config?.anchor ?? null}
@@ -497,6 +596,7 @@ function ScheduleEstudiante() {
           config && setMateriaOverride(config.materia.materiaNombre, patch)
         }
         onRemove={removeMateria}
+        onEdit={openEditPersonalizada}
       />
 
       {/* Grillas fuera de pantalla para el export a PNG: tamaño fijo, sin

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MoreHorizontal, Search, Trash2 } from "lucide-react";
+import { MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
 import { getEventSwatch } from "@/lib/eventColors";
 import { getDiasResumen } from "@/lib/schedule";
@@ -28,6 +28,18 @@ interface SidebarMateriasListProps {
   activeMateria?: string | null;
   onOpenOptions: (materia: MateriaByComisionDTO, anchor: HTMLElement) => void;
   onRemoveAll: () => void;
+  /** Abre el formulario de materia personalizada, anclado al botón. */
+  onAgregarPersonalizada: (anchor: HTMLElement) => void;
+  personalizadaOpen?: boolean;
+}
+
+/** Marca de las materias que cargó el usuario, en lugar de la comisión. */
+function PersonalBadge() {
+  return (
+    <span className="shrink-0 rounded-sm bg-muted px-1.5 text-[10.5px] font-semibold leading-4 text-foreground/80">
+      Personal
+    </span>
+  );
 }
 
 export default function SidebarMateriasList({
@@ -36,6 +48,8 @@ export default function SidebarMateriasList({
   activeMateria,
   onOpenOptions,
   onRemoveAll,
+  onAgregarPersonalizada,
+  personalizadaOpen,
 }: SidebarMateriasListProps) {
   const [filter, setFilter] = useState("");
   const compact = materias.length >= COMPACT_LIST_THRESHOLD;
@@ -98,6 +112,21 @@ export default function SidebarMateriasList({
         )}
       </div>
 
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={personalizadaOpen ?? false}
+        onClick={(e) => onAgregarPersonalizada(e.currentTarget)}
+        className={cn(
+          "mb-1.5 flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-dashed border-border text-[13px] font-medium text-muted-foreground outline-none touch-manipulation",
+          "transition-colors hover:border-foreground/30 hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+          personalizadaOpen && "border-foreground/30 bg-accent text-foreground",
+        )}
+      >
+        <Plus className="size-4" aria-hidden="true" />
+        Agregar personalizada
+      </button>
+
       {compact && (
         <label className="mb-1.5 flex h-8 shrink-0 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-muted-foreground focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
           <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -138,7 +167,11 @@ export default function SidebarMateriasList({
                       aria-haspopup="dialog"
                       aria-expanded={active}
                       data-materia-anchor={materia.materiaNombre}
-                      aria-label={`Configurar ${materia.materiaNombre} (${materia.comisionNombre})`}
+                      aria-label={
+                        materia.personalizada
+                          ? `Configurar ${materia.materiaNombre} (personal)`
+                          : `Configurar ${materia.materiaNombre} (${materia.comisionNombre})`
+                      }
                       onClick={(e) => onOpenOptions(materia, e.currentTarget)}
                       className={cn(
                         "group flex w-full items-center gap-2.5 rounded-md px-1.5 text-left outline-none touch-manipulation",
@@ -168,10 +201,17 @@ export default function SidebarMateriasList({
                           <span className="truncate text-[13px] font-medium">
                             {materia.materiaNombre}
                           </span>
-                          <span className="truncate text-[11.5px] text-muted-foreground">
-                            {materia.comisionNombre}
-                            {dias && ` · ${dias}`}
-                          </span>
+                          {materia.personalizada ? (
+                            <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                              <PersonalBadge />
+                              <span className="truncate">{dias}</span>
+                            </span>
+                          ) : (
+                            <span className="truncate text-[11.5px] text-muted-foreground">
+                              {materia.comisionNombre}
+                              {dias && ` · ${dias}`}
+                            </span>
+                          )}
                         </span>
                       )}
                       <span

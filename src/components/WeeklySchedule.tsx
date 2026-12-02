@@ -5,6 +5,7 @@ import { getEventRing, getEventSurface } from "../lib/eventColors";
 import {
   assignLanes,
   capitalize,
+  formatHora,
   formatHour,
   getTodayIndex,
   HourRange,
@@ -196,7 +197,7 @@ const WeeklySchedule = ({
                     )}
                   >
                     <span className="whitespace-nowrap">
-                      {event.startHour} – {event.endHour}
+                      {event.startHour} – {formatHora(event.endHour)}
                     </span>
                     {event.comisionNombre && !narrow && (
                       <>
@@ -220,7 +221,7 @@ const WeeklySchedule = ({
                     data-materia-anchor={event.materiaNombre}
                     aria-haspopup="dialog"
                     onClick={(e) => onEventClick?.(event, e.currentTarget)}
-                    aria-label={`${event.materiaNombre}, ${event.comisionNombre ?? ""}, ${capitalize(day)} de ${event.startHour} a ${event.endHour}`}
+                    aria-label={`${event.materiaNombre}, ${event.comisionNombre ?? ""}, ${capitalize(day)} de ${event.startHour} a ${formatHora(event.endHour)}`}
                     className={cn(
                       "absolute z-10 flex select-none flex-col items-start justify-center overflow-hidden rounded-lg border text-left touch-manipulation outline-none",
                       "transition-[box-shadow,transform] duration-150 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",

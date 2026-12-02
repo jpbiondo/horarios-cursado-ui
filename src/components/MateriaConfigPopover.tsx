@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Pencil } from "lucide-react";
 import { MateriaByComisionDTO } from "@/types/MateriaByComisionDTO";
 import { MateriaOverride } from "@/types/Profile";
 import { formatHorarios } from "@/lib/schedule";
@@ -14,12 +14,7 @@ import {
 import { NOMBRE_CORTO_MAX } from "@/lib/profilesStorage";
 import { Button } from "./ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "./ui/popover";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from "./ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
 
 interface MateriaConfigPopoverProps {
   materia: MateriaByComisionDTO | null;
@@ -36,6 +31,8 @@ interface MateriaConfigPopoverProps {
   onClose: () => void;
   onChangeOverride: (patch: Partial<MateriaOverride>) => void;
   onRemove: (materia: MateriaByComisionDTO) => void;
+  /** Sólo para las personalizadas: abre el formulario con nombre y horarios. */
+  onEdit?: (materia: MateriaByComisionDTO) => void;
 }
 
 const sectionLabel =
@@ -47,9 +44,13 @@ function ConfigBody({
   override,
   onChangeOverride,
   onRemove,
+  onEdit,
   titleAs: Title,
   descriptionAs: Description,
-}: Omit<MateriaConfigPopoverProps, "anchor" | "asSheet" | "onClose" | "materia"> & {
+}: Omit<
+  MateriaConfigPopoverProps,
+  "anchor" | "asSheet" | "onClose" | "materia"
+> & {
   materia: MateriaByComisionDTO;
   titleAs: React.ElementType;
   descriptionAs: React.ElementType;
@@ -70,7 +71,22 @@ function ConfigBody({
         </Title>
         <Description className="text-[12.5px] tabular-nums text-muted-foreground">
           {formatHorarios(materia)}
+          {materia.nota && (
+            <span className="block truncate">{materia.nota}</span>
+          )}
         </Description>
+        {materia.personalizada && onEdit && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2.5"
+            onClick={() => onEdit(materia)}
+          >
+            <Pencil />
+            Editar nombre y horarios
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-col gap-4 px-4 py-3.5">
@@ -92,7 +108,10 @@ function ConfigBody({
                     "focus-visible:ring-[3px] focus-visible:ring-ring/50",
                     getEventSwatch(c),
                     selected &&
-                      cn("ring-2 ring-offset-2 ring-offset-popover", getEventRing(c)),
+                      cn(
+                        "ring-2 ring-offset-2 ring-offset-popover",
+                        getEventRing(c),
+                      ),
                   )}
                 >
                   {selected && <Check className="size-3.5" strokeWidth={3} />}
@@ -111,30 +130,37 @@ function ConfigBody({
           )}
         </fieldset>
 
-        <div>
-          <label htmlFor={nombreId} className={sectionLabel}>
-            Nombre corto
-          </label>
-          <input
-            id={nombreId}
-            value={nombreCorto}
-            maxLength={NOMBRE_CORTO_MAX}
-            autoComplete="off"
-            placeholder={materia.materiaNombreAbrev || materia.materiaNombre}
-            aria-describedby={nombreHelpId}
-            onChange={(e) => {
-              setNombreCorto(e.target.value);
-              onChangeOverride({ nombreCorto: e.target.value.trim() || undefined });
-            }}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          />
-          <p id={nombreHelpId} className="mt-1.5 text-xs text-muted-foreground">
-            Si lo completás, se usa en todos los bloques. Si no, sólo donde no
-            entra el nombre completo y en la imagen exportada.
-          </p>
-        </div>
-
-
+        {/* Las personalizadas tienen su nombre corto en el formulario de
+            edición: uno solo, no dos que se pisen. */}
+        {!materia.personalizada && (
+          <div>
+            <label htmlFor={nombreId} className={sectionLabel}>
+              Nombre corto
+            </label>
+            <input
+              id={nombreId}
+              value={nombreCorto}
+              maxLength={NOMBRE_CORTO_MAX}
+              autoComplete="off"
+              placeholder={materia.materiaNombreAbrev || materia.materiaNombre}
+              aria-describedby={nombreHelpId}
+              onChange={(e) => {
+                setNombreCorto(e.target.value);
+                onChangeOverride({
+                  nombreCorto: e.target.value.trim() || undefined,
+                });
+              }}
+              className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            />
+            <p
+              id={nombreHelpId}
+              className="mt-1.5 text-xs text-muted-foreground"
+            >
+              Si lo completás, se usa en todos los bloques. Si no, sólo donde no
+              entra el nombre completo y en la imagen exportada.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2">
