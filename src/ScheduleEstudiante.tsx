@@ -9,8 +9,8 @@ import {
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
-import { CalendarSearch, Menu, Plus } from "lucide-react";
-import { LogoWordmark } from "./components/brand/Logo";
+import { CalendarSearch, ChevronDown, List, Plus, Share } from "lucide-react";
+import { LogoMark } from "./components/brand/Logo";
 import AgregarMateriasPanel from "./components/agregar/AgregarMateriasPanel";
 import WeeklySchedule from "./components/WeeklySchedule";
 import MobileDaySchedule, { DayStrip } from "./components/MobileDaySchedule";
@@ -20,6 +20,8 @@ import ExportMenu from "./components/ExportMenu";
 import MateriaConfigPopover from "./components/MateriaConfigPopover";
 import MateriaPersonalizadaDialog from "./components/MateriaPersonalizadaDialog";
 import AppSidebar from "./components/sidebar/AppSidebar";
+import BottomSheet from "./components/mobile/BottomSheet";
+import { ThemeToggle } from "./components/ui/ThemeToggle";
 import {
   SIDEBAR_COLLAPSED_WIDTH_PX,
   SIDEBAR_WIDTH_PX,
@@ -36,7 +38,11 @@ import {
 import { useProfiles } from "./hooks/useProfiles";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 import { useMediaQuery } from "./hooks/useMediaQuery";
-import { SEMESTRE_FIJO_ID, SEMESTRES_SELECCIONABLES } from "./constants";
+import {
+  SEMESTRE_FIJO_ID,
+  SEMESTRES,
+  SEMESTRES_SELECCIONABLES,
+} from "./constants";
 import {
   parseCarreraMateriasToEvents,
   resolveMateriaColors,
@@ -113,7 +119,10 @@ function ScheduleEstudiante() {
     "mis-horas",
     isRango,
   );
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  // Hojas inferiores de mobile.
+  const [misMateriasOpen, setMisMateriasOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [perfilOpen, setPerfilOpen] = useState(false);
   // Mobile muestra un día a la vez: al abrir, hoy (o el lunes si es domingo).
   const [selectedDay, setSelectedDay] = useState(() => getDefaultDayIndex());
   const todayIndex = getTodayIndex() < 6 ? getTodayIndex() : null;
@@ -156,6 +165,8 @@ function ScheduleEstudiante() {
     [materiasSeleccionadas],
   );
 
+  const semestreLabel = SEMESTRES.find((x) => x.id === activeSemestreId)?.label;
+
   const summary = hasSelectedMaterias
     ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasSeleccionadas))} de cursado`
     : "Todavía no agregaste materias";
@@ -186,7 +197,7 @@ function ScheduleEstudiante() {
   };
 
   const openConfig = (materia: MateriaByComisionDTO, anchor: HTMLElement) => {
-    if (!isDesktop) setMobileSidebarOpen(false);
+    if (!isDesktop) setMisMateriasOpen(false);
     setConfig({ materia, anchor });
   };
 
@@ -236,7 +247,7 @@ function ScheduleEstudiante() {
   const openPersonalizada = (anchor: HTMLElement) => {
     setConfig(null);
     setAgregarOpen(false);
-    if (!isDesktop) setMobileSidebarOpen(false);
+    if (!isDesktop) setMisMateriasOpen(false);
     setPersonalizada({ anchor: isDesktop ? anchor : null });
   };
 
@@ -330,7 +341,7 @@ function ScheduleEstudiante() {
     if (document.activeElement instanceof HTMLElement) {
       agregarButtonRef.current = document.activeElement;
     }
-    setMobileSidebarOpen(false);
+    setMisMateriasOpen(false);
     setPersonalizada(null);
     setAgregarOpen(true);
   };
@@ -458,40 +469,39 @@ function ScheduleEstudiante() {
         {materiasList}
       </AppSidebar>
 
-      {/* Mobile: la misma barra, en un Sheet. */}
-      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
-        <SheetContent side="left" className="w-[300px] gap-0 p-0 lg:hidden">
-          <SheetTitle className="sr-only">Menú</SheetTitle>
-          <SheetDescription className="sr-only">
-            Perfil, materias del horario y exportación
-          </SheetDescription>
-          <AppSidebar
-            variant="sheet"
-            profileSlot={profileSlot}
-            onAgregar={openAgregar}
-            renderExport={renderExport}
-          >
-            {materiasList}
-          </AppSidebar>
-        </SheetContent>
-      </Sheet>
-
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2 lg:hidden">
+        {/* Mobile: logo y perfil, nada más. */}
+        <div className="flex h-[60px] shrink-0 items-center gap-1.5 px-3 lg:hidden">
+          <LogoMark className="h-8 text-foreground" />
           <Button
             variant="ghost"
-            size="icon"
-            shape="circle"
-            aria-label="Abrir menú"
-            onClick={() => setMobileSidebarOpen(true)}
+            className="h-11 min-w-0 gap-2 px-2.5 touch-manipulation"
+            aria-haspopup="dialog"
+            aria-expanded={perfilOpen}
+            aria-label={`Perfil ${activeProfile?.name ?? ""}${semestreLabel ? `, ${semestreLabel}` : ""}. Cambiar perfil`}
+            onClick={() => setPerfilOpen(true)}
           >
-            <Menu />
+            <span className="flex min-w-0 flex-col items-start">
+              <span className="max-w-full truncate text-sm font-semibold leading-tight tracking-[-0.011em]">
+                {activeProfile?.name ?? "Perfil"}
+              </span>
+              <span className="max-w-full truncate text-xs font-normal leading-tight text-muted-foreground">
+                {semestreLabel}
+              </span>
+            </span>
+            <ChevronDown className="text-muted-foreground" />
           </Button>
-          <LogoWordmark className="ml-1 text-foreground" />
         </div>
+        <DayStrip
+          events={events}
+          selectedDay={selectedDay}
+          todayIndex={todayIndex}
+          onSelectDay={setSelectedDay}
+          className="lg:hidden"
+        />
 
         <main className="flex min-h-0 flex-1 flex-col px-4 pb-4 lg:px-6">
-          <header className="flex min-h-[72px] shrink-0 flex-wrap items-center gap-x-4 gap-y-2 py-3">
+          <header className="hidden min-h-[72px] shrink-0 flex-wrap items-center gap-x-4 gap-y-2 py-3 lg:flex">
             <div className="flex min-w-0 flex-col">
               <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">
                 Mi semana
@@ -525,14 +535,8 @@ function ScheduleEstudiante() {
                     onEventClick={openConfigFromEvent}
                   />
                 </div>
-                <div className="lg:hidden">
-                  <DayStrip
-                    events={events}
-                    selectedDay={selectedDay}
-                    todayIndex={todayIndex}
-                    onSelectDay={setSelectedDay}
-                    className="-mx-2"
-                  />
+                {/* px-1: que el anillo de la clase en curso no se corte. */}
+                <div className="px-1 lg:hidden">
                   <MobileDaySchedule
                     events={events}
                     dayIndex={selectedDay}
@@ -542,7 +546,7 @@ function ScheduleEstudiante() {
                     onSwipe={(delta) =>
                       setSelectedDay((d) => Math.min(5, Math.max(0, d + delta)))
                     }
-                    className="pb-28"
+                    className="pb-[110px]"
                   />
                 </div>
               </>
@@ -594,6 +598,33 @@ function ScheduleEstudiante() {
         </div>
       )}
 
+      {/* Mobile: hojas inferiores con lo que en desktop está en la barra. */}
+      <BottomSheet
+        open={misMateriasOpen && !isDesktop}
+        onOpenChange={setMisMateriasOpen}
+        title="Mis materias"
+        srDescription="Las materias de este perfil"
+      >
+        {materiasList}
+      </BottomSheet>
+      <BottomSheet
+        open={exportOpen && !isDesktop}
+        onOpenChange={setExportOpen}
+        title={`Exportar ${activeProfile?.name ?? "Perfil"}`}
+        srDescription="Agregar el horario a tu calendario o descargarlo"
+      >
+        {renderExport(false)}
+      </BottomSheet>
+      <BottomSheet
+        open={perfilOpen && !isDesktop}
+        onOpenChange={setPerfilOpen}
+        title="Perfil y cuatrimestre"
+        srDescription="Cambiar de perfil o de cuatrimestre"
+      >
+        {profileSlot}
+        <ThemeToggle />
+      </BottomSheet>
+
       {/* Mobile: el mismo contenido en una hoja inferior. */}
       <Sheet
         open={agregarOpen && !isDesktop}
@@ -617,15 +648,49 @@ function ScheduleEstudiante() {
         </SheetContent>
       </Sheet>
 
-      <Button
-        size="icon-lg"
-        shape="circle"
-        className="fixed bottom-4 right-4 z-20 size-14 shadow-lg transition-shadow hover:shadow-xl motion-reduce:transition-none lg:hidden"
-        aria-label="Agregar materias"
-        onClick={openAgregar}
-      >
-        <Plus className="size-5" />
-      </Button>
+      {/* Mobile: las tres acciones, en la zona del pulgar. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background from-60% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 lg:hidden">
+        <div className="pointer-events-auto flex items-center gap-3">
+          <Button
+            variant="outline"
+            shape="circle"
+            className="relative size-[52px] touch-manipulation"
+            disabled={!hasSelectedMaterias}
+            aria-haspopup="dialog"
+            aria-label={`Mis materias (${materiasSeleccionadas.length})`}
+            onClick={() => setMisMateriasOpen(true)}
+          >
+            <List className="size-5" />
+            {hasSelectedMaterias && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-semibold tabular-nums text-background"
+              >
+                {materiasSeleccionadas.length}
+              </span>
+            )}
+          </Button>
+          <Button
+            className="h-[52px] flex-1 rounded-full text-[15px] touch-manipulation"
+            aria-haspopup="dialog"
+            onClick={openAgregar}
+          >
+            <Plus className="size-5" />
+            Agregar materias
+          </Button>
+          <Button
+            variant="outline"
+            shape="circle"
+            className="size-[52px] touch-manipulation"
+            disabled={!hasSelectedMaterias}
+            aria-haspopup="dialog"
+            aria-label="Exportar horario"
+            onClick={() => setExportOpen(true)}
+          >
+            <Share className="size-5" />
+          </Button>
+        </div>
+      </div>
 
       <MateriaPersonalizadaDialog
         open={personalizada !== null}
