@@ -5,6 +5,7 @@ import {
   FileDown,
   Image as ImageIcon,
   Mail,
+  Printer,
   Share,
   Smartphone,
 } from "lucide-react";
@@ -44,6 +45,7 @@ interface ExportMenuProps {
   materias: MateriaByComisionDTO[];
   semestreId: number;
   onExportPng: (strategy: "recortado" | "completo") => void;
+  onExportPdf: (rango: RangoHorario) => void;
   /**
    * Mobile: el mismo contenido en una hoja inferior, sin botón propio. Se abre
    * con `open` desde afuera.
@@ -116,6 +118,7 @@ export default function ExportMenu({
   materias,
   semestreId,
   onExportPng,
+  onExportPdf,
   asSheet,
   open: openProp,
   onOpenChange,
@@ -223,30 +226,47 @@ export default function ExportMenu({
         description="Para cualquier otra app de calendario"
         onClick={() => exportarA("ics")}
       />
+      <MenuRow
+        sheet={sheet}
+        icon={ImageIcon}
+        title="Imagen PNG"
+        description="Para compartir o de fondo de pantalla"
+        onClick={() => {
+          setOpen(false);
+          onExportPng(recorte === "completo" ? "completo" : "recortado");
+        }}
+      />
+      <MenuRow
+        sheet={sheet}
+        icon={Printer}
+        title="PDF para imprimir"
+        description="Hoja A4 con toda la semana"
+        onClick={() => {
+          setOpen(false);
+          onExportPdf(recorte);
+        }}
+      />
+      {/* El recorte vale para la imagen y para el PDF. */}
       <div
         className={cn(
-          "flex items-center gap-2 pr-1",
-          sheet && "flex-col items-stretch gap-1 pr-0",
+          "flex items-center gap-2 pb-1",
+          sheet ? "ml-[60px] pt-1" : "ml-[52px]",
         )}
       >
-        <div className="min-w-0 flex-1">
-          <MenuRow
-        sheet={sheet}
-            icon={ImageIcon}
-            title="Imagen PNG"
-            description="Para compartir o de fondo de pantalla"
-            onClick={() => {
-              setOpen(false);
-              onExportPng(recorte === "completo" ? "completo" : "recortado");
-            }}
-          />
-        </div>
+        <span
+          className={cn(
+            "text-muted-foreground",
+            sheet ? "text-[13px]" : "text-xs",
+          )}
+        >
+          Horas
+        </span>
         <Switcher
           type="single"
           value={recorte}
           onValueChange={(v) => v && setRecorte(v as RangoHorario)}
-          aria-label="Recorte de la imagen"
-          className={sheet ? "mb-1 ml-[60px] h-10" : "h-8 shrink-0"}
+          aria-label="Horas de la imagen y el PDF"
+          className={sheet ? "h-10" : "h-8 shrink-0"}
         >
           <SwitcherItem
             value="mis-horas"

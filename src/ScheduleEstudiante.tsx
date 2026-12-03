@@ -54,6 +54,7 @@ import {
 import { MateriaByComisionDTO } from "./types/MateriaByComisionDTO";
 import { EventColor } from "./lib/eventColors";
 import { restaurarHorarios } from "./lib/personalizada";
+import { exportSchedulePdf } from "./lib/pdf";
 import { readCarreraPlan } from "./lib/carreraPlan";
 
 /** Caracteres del nombre del perfil en la barra superior de mobile. */
@@ -204,6 +205,25 @@ function ScheduleEstudiante() {
     } catch (error) {
       console.error("Error exporting PNG", error);
       toast.error("Error al exportar la imagen");
+    }
+  };
+
+  const handleExportPdf = async (rango: RangoHorario) => {
+    if (!hasSelectedMaterias) return;
+    try {
+      await exportSchedulePdf(
+        {
+          events,
+          materias: materiasSeleccionadas,
+          range: rango === "completo" ? exportRangeFull : exportRangeCropped,
+          colorOf,
+        },
+        activeProfile?.name ?? "Perfil",
+      );
+      toast.success("PDF exportado");
+    } catch (error) {
+      console.error("Error exporting PDF", error);
+      toast.error("Error al exportar el PDF");
     }
   };
 
@@ -462,6 +482,7 @@ function ScheduleEstudiante() {
       materias={materiasSeleccionadas}
       semestreId={activeSemestreId}
       onExportPng={handleExportPng}
+      onExportPdf={handleExportPdf}
     />
   );
 
@@ -644,6 +665,7 @@ function ScheduleEstudiante() {
         materias={materiasSeleccionadas}
         semestreId={activeSemestreId}
         onExportPng={handleExportPng}
+        onExportPdf={handleExportPdf}
       />
       <ProfileSheet
         open={perfilOpen && !isDesktop}
