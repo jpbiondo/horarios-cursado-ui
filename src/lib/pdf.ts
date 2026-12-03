@@ -1,6 +1,8 @@
 import { WEEKDAYS } from "../constants";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
+import type { jsPDF } from "jspdf";
 import { getEventHex } from "./eventColors";
+import { slugPerfil } from "./ics";
 import {
   assignLanes,
   DAY_NAMES,
@@ -200,7 +202,9 @@ export const computePdfLayout = ({
         colors: pdfColors(event.color),
         title: event.shortTitle || event.materiaNombre,
         subtitle: compact
-          ? event.startHour
+          ? narrow
+            ? ""
+            : event.startHour
           : event.comisionNombre && !narrow
             ? `${time} · ${event.comisionNombre}`
             : time,
@@ -229,4 +233,186 @@ export const computePdfLayout = ({
     blocks,
     legend: { items, rowHeight: legend.rowHeight, fontSize: legend.fontSize },
   };
+};
+
+/** Puntos tipográficos a milímetros. */
+const PT = 25.4 / 72;
+const LINE_HEIGHT = 1.2;
+const BLOCK_PADDING = 1.5;
+const GRID_LINE = "#e5e5e5";
+const GRID_HALF_LINE = "#f3f3f3";
+const MUTED_TEXT = "#737373";
+const HEADER_TEXT = "#404040";
+
+/** Recorta `text` con "…" hasta que entre en `maxW` con la fuente actual. */
+export const fitText = (doc: jsPDF, text: string, maxW: number) => {
+  if (doc.getTextWidth(text) <= maxW) return text;
+  let cut = text;
+  while (cut.length > 1 && doc.getTextWidth(`${cut}…`) > maxW) {
+    cut = cut.slice(0, -1);
+  }
+  return `${cut.trimEnd()}…`;
+};
+
+const drawBlock = (doc: jsPDF, block: PdfBlock) => {
+  const { x, y, w, h, colors } = block;
+  doc.setFillColor(colors.fill);
+  doc.setDrawColor(colors.accent);
+  doc.setLineWidth(0.3);
+  const radius = Math.min(1.5, h / 3, w / 3);
+  doc.roundedRect(x, y, w, h, radius, radius, "FD");
+
+  const innerW = w - 2 * BLOCK_PADDING;
+  if (innerW <= 2) return;
+  doc.setTextColor(colors.text);
+
+  if (block.compact) {
+    const size = Math.min(8, (h / PT) * 0.7);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(size);
+    let subtitleW = 0;
+    if (block.subtitle) {
+      doc.setFont("helvetica", "normal");
+      subtitleW = doc.getTextWidth(block.subtitle) + 1.2;
+      doc.setFont("helvetica", "bold");
+    }
+    // Si no entran las dos cosas, gana el nombre.
+    const showSubtitle = subtitleW > 0 && innerW - subtitleW > innerW * 0.4;
+    const title = fitText(
+      doc,
+      block.title,
+      showSubtitle ? innerW - subtitleW : innerW,
+    );
+    const midY = y + h / 2;
+    const titleW = doc.getTextWidth(title);
+    doc.text(title, x + BLOCK_PADDING, midY, { baseline: "middle" });
+    if (showSubtitle) {
+      doc.setFont("helvetica", "normal");
+      doc.text(block.subtitle, x + BLOCK_PADDING + titleW + 1.2, midY, {
+        baseline: "middle",
+      });
+    }
+    return;
+  }
+
+  const titleSize = 8;
+  const subtitleSize = 6.5;
+  const titleLineH = titleSize * PT * LINE_HEIGHT;
+  const subtitleLineH = subtitleSize * PT * LINE_HEIGHT;
+  const innerH = h - 2 * BLOCK_PADDING;
+  const showSubtitle = innerH >= titleLineH + subtitleLineH;
+  const maxTitleLines = Math.max(
+    1,
+    Math.floor((innerH - (showSubtitle ? subtitleLineH + 0.6 : 0)) / titleLineH),
+  );
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(titleSize);
+  let lines: string[] = doc.splitTextToSize(block.title, innerW);
+  if (lines.length > maxTitleLines) {
+    lines = lines.slice(0, maxTitleLines);
+    lines[lines.length - 1] = fitText(doc, `${lines[lines.length - 1]}…`, innerW);
+  }
+  lines = lines.map((line) => fitText(doc, line, innerW));
+
+  const contentH =
+    lines.length * titleLineH + (showSubtitle ? 0.6 + subtitleLineH : 0);
+  let cursor = y + Math.max(BLOCK_PADDING, (h - contentH) / 2);
+  for (const line of lines) {
+    doc.text(line, x + BLOCK_PADDING, cursor, { baseline: "top" });
+    cursor += titleLineH;
+  }
+  if (showSubtitle) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(subtitleSize);
+    doc.text(fitText(doc, block.subtitle, innerW), x + BLOCK_PADDING, cursor + 0.6, {
+      baseline: "top",
+    });
+  }
+};
+
+const drawLegendItem = (
+  doc: jsPDF,
+  item: PdfLegendItem,
+  rowHeight: number,
+  fontSize: number,
+) => {
+  const swatch = Math.min(3, rowHeight * 0.6);
+  const midY = item.y + rowHeight / 2;
+  doc.setFillColor(item.colors.accent);
+  doc.roundedRect(item.x, midY - swatch / 2, swatch, swatch, 0.6, 0.6, "F");
+
+  const textX = item.x + swatch + 1.5;
+  const maxW = item.w - swatch - 1.5;
+  doc.setFontSize(fontSize);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor("#171717");
+  const nombre = fitText(doc, item.nombre, item.detalle ? maxW * 0.6 : maxW);
+  doc.text(nombre, textX, midY, { baseline: "middle" });
+  if (!item.detalle) return;
+
+  const nombreW = doc.getTextWidth(nombre) + 2;
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(MUTED_TEXT);
+  doc.text(fitText(doc, item.detalle, maxW - nombreW), textX + nombreW, midY, {
+    baseline: "middle",
+  });
+};
+
+/** Dibuja la hoja. jsPDF se carga recién acá: no pesa en el arranque. */
+export const renderSchedulePdf = async (layout: PdfLayout, title: string) => {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  doc.setProperties({ title, creator: "Horarios UTN" });
+
+  const { grid, days, hourLines, blocks, legend } = layout;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(HEADER_TEXT);
+  for (const day of days) {
+    doc.text(day.label, day.x + 1, grid.y - 2, { baseline: "bottom" });
+  }
+
+  doc.setLineWidth(0.2);
+  for (const line of hourLines) {
+    doc.setDrawColor(line.label ? GRID_LINE : GRID_HALF_LINE);
+    for (const day of days) doc.line(day.x, line.y, day.x + day.w, line.y);
+  }
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(MUTED_TEXT);
+  for (const line of hourLines) {
+    if (!line.label) continue;
+    doc.text(line.label, grid.daysX - 1.5, line.y, {
+      align: "right",
+      baseline: "middle",
+    });
+  }
+
+  for (const block of blocks) drawBlock(doc, block);
+  for (const item of legend.items) {
+    drawLegendItem(doc, item, legend.rowHeight, legend.fontSize);
+  }
+
+  return doc;
+};
+
+/** "horario-utn-perfil-1.pdf" */
+export const pdfFileName = (perfil: string) => {
+  const slug = slugPerfil(perfil);
+  return `horario-utn${slug ? `-${slug}` : ""}.pdf`;
+};
+
+/** Arma, dibuja y descarga la hoja. */
+export const exportSchedulePdf = async (
+  input: PdfLayoutInput,
+  perfil: string,
+) => {
+  const doc = await renderSchedulePdf(
+    computePdfLayout(input),
+    `Horarios UTN · ${perfil}`,
+  );
+  doc.save(pdfFileName(perfil));
 };

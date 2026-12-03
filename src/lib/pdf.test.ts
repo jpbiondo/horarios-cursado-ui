@@ -5,6 +5,8 @@ import {
   PAGE_MARGIN,
   PAGE_WIDTH,
   PdfLayout,
+  pdfFileName,
+  renderSchedulePdf,
   tintHex,
 } from "./pdf";
 import { parseCarreraMateriasToEvents } from "./utils";
@@ -168,5 +170,35 @@ describe("slugPerfil", () => {
     expect(slugPerfil("Año más")).toBe("ano-mas");
     expect(slugPerfil("  ¡Perfil 1!  ")).toBe("perfil-1");
     expect(slugPerfil("···")).toBe("");
+  });
+});
+
+describe("renderSchedulePdf", () => {
+  const materias = [
+    materia([
+      ["Lunes", "08:00", "10:15"],
+      ["Miércoles", "08:00", "09:00"],
+    ]),
+    materia([["Lunes", "09:00", "11:00"]], "Diseño de Sistemas de Información", "3K2"),
+    materia([["Sábado", "20:00", "24:00"]], "Trabajo", ""),
+  ];
+
+  it("dibuja una sola hoja A4 horizontal", async () => {
+    const doc = await renderSchedulePdf(
+      layoutOf(materias, "completo"),
+      "Horarios UTN · Perfil 1",
+    );
+    expect(doc.getNumberOfPages()).toBe(1);
+    expect(doc.internal.pageSize.getWidth()).toBeCloseTo(PAGE_WIDTH, 0);
+    expect(doc.internal.pageSize.getHeight()).toBeCloseTo(PAGE_HEIGHT, 0);
+    expect(doc.output().startsWith("%PDF-")).toBe(true);
+  });
+});
+
+describe("pdfFileName", () => {
+  it("arma un nombre de archivo sin tildes ni espacios", () => {
+    expect(pdfFileName("Perfil 1")).toBe("horario-utn-perfil-1.pdf");
+    expect(pdfFileName("Año más")).toBe("horario-utn-ano-mas.pdf");
+    expect(pdfFileName("")).toBe("horario-utn.pdf");
   });
 });
