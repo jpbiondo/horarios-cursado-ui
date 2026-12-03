@@ -263,14 +263,18 @@ export const buildIcs = ({
   return lines.map(foldLine).join("\r\n") + "\r\n";
 };
 
-/** "horario-utn-perfil-1.ics" */
-export const icsFileName = (perfil: string) => {
-  const slug = perfil
+/** "A\u00f1o m\u00e1s" \u2192 "ano-mas": para nombres de archivo. */
+export const slugPerfil = (perfil: string) =>
+  perfil
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+
+/** "horario-utn-perfil-1.ics" */
+export const icsFileName = (perfil: string) => {
+  const slug = slugPerfil(perfil);
   return `horario-utn${slug ? `-${slug}` : ""}.ics`;
 };
 

@@ -98,6 +98,29 @@ export const EVENT_COLOR_LABELS: Record<EventColor, string> = {
   emerald: "Esmeralda",
 };
 
+/**
+ * Los mismos colores en hex, para lo que no pasa por Tailwind (el PDF):
+ * `accent` es el tono 500 (borde y muestra) y `text` el 900.
+ */
+export const EVENT_COLOR_HEX: Record<string, { accent: string; text: string }> =
+  {
+    blue: { accent: "#3b82f6", text: "#1e3a8a" },
+    red: { accent: "#ef4444", text: "#7f1d1d" },
+    green: { accent: "#22c55e", text: "#14532d" },
+    orange: { accent: "#f97316", text: "#7c2d12" },
+    purple: { accent: "#a855f7", text: "#581c87" },
+    cyan: { accent: "#06b6d4", text: "#164e63" },
+    amber: { accent: "#f59e0b", text: "#78350f" },
+    rose: { accent: "#f43f5e", text: "#881337" },
+    indigo: { accent: "#6366f1", text: "#312e81" },
+    emerald: { accent: "#10b981", text: "#064e3b" },
+  };
+
+export const NEUTRAL_EVENT_HEX = { accent: "#737373", text: "#262626" };
+
+export const getEventHex = (color: string) =>
+  EVENT_COLOR_HEX[color] ?? NEUTRAL_EVENT_HEX;
+
 export const NEUTRAL_EVENT_SURFACE =
   "bg-neutral/20 border-neutral text-neutral-content";
 export const NEUTRAL_EVENT_ACCENT = "border-l-4 border-l-neutral-500";
