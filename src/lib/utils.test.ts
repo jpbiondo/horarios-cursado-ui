@@ -119,6 +119,26 @@ describe("haySuperposicionHorarios (overlap detection)", () => {
     ]);
     expect(haySuperposicionHorarios(nueva, [existente])).toBe(false);
   });
+
+  it("detects overlap with a personalizada that ends at midnight (24:00)", () => {
+    const existente = createMateria("Trabajo", "", [
+      { dia: "Lunes", horaDesde: "22:00", horaHasta: "24:00" },
+    ]);
+    const nueva = createMateria("Física", "A", [
+      { dia: "Lunes", horaDesde: "22:00", horaHasta: "23:30" },
+    ]);
+    expect(haySuperposicionHorarios(nueva, [existente])).toBe(true);
+  });
+
+  it("accepts HH:MM:SS times", () => {
+    const existente = createMateria("Matemática", "A", [
+      { dia: "Lunes", horaDesde: "08:00:00", horaHasta: "10:00:00" },
+    ]);
+    const nueva = createMateria("Física", "A", [
+      { dia: "Lunes", horaDesde: "08:00", horaHasta: "10:00" },
+    ]);
+    expect(haySuperposicionHorarios(nueva, [existente])).toBe(true);
+  });
 });
 
 describe("parseCarreraMateriasToEvents (scheduling)", () => {

@@ -1,11 +1,10 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 import "./index.css";
 import { TooltipProvider } from "./components/ui/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
-import { Outlet } from "react-router";
 
-export default function Layout() {
+export default function Layout({ children }: { children: ReactNode }) {
   return (
     <StrictMode>
       <ThemeProvider
@@ -15,7 +14,7 @@ export default function Layout() {
         value={{ dark: "dark", light: "light" }}
       >
         <TooltipProvider>
-          <Outlet />
+          {children}
           {/* En el teléfono, arriba de la barra inferior de acciones. */}
           <Toaster mobileOffset={{ bottom: 88 }} />
         </TooltipProvider>

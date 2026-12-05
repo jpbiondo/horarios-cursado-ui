@@ -1,10 +1,3 @@
-import {
-  differenceInMinutes,
-  isBefore,
-  max,
-  min,
-  parse,
-} from "date-fns";
 import { DAY_HOURS } from "../constants";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
 
@@ -34,14 +27,17 @@ export const getHours = ({
   );
 };
 
-export const parseTime = (time: string) => parse(time, "HH:mm", new Date());
-
-export const getDifferenceInHours = (startTime: string, endTime: string) => {
-  const start = parse(startTime, "HH:mm", new Date());
-  const end = parse(endTime, "HH:mm", new Date());
-
-  return differenceInMinutes(end, start) / 60;
+/** "08:15" o "08:15:00" → minutos desde las 00:00. Acepta "24:00" (fin del día). */
+export const toMinutes = (time: string): number => {
+  const [h = "0", m = "0"] = time.split(":");
+  const hours = Number.parseInt(h, 10);
+  const minutes = Number.parseInt(m, 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return 0;
+  return hours * 60 + minutes;
 };
+
+export const getDifferenceInHours = (startTime: string, endTime: string) =>
+  (toMinutes(endTime) - toMinutes(startTime)) / 60;
 
 /**
  * Asigna un color estable a cada clave: se ordenan alfabéticamente y se reparte
@@ -169,24 +165,19 @@ export const getSuperposicion = (
   let peor: Superposicion | null = null;
 
   for (const horarioNuevo of nuevaMateria.horarios) {
-    const horaDesdeHNuevo = parseTime(horarioNuevo.horaDesde);
-    const horaHastaHNuevo = parseTime(horarioNuevo.horaHasta);
+    const desdeNuevo = toMinutes(horarioNuevo.horaDesde);
+    const hastaNuevo = toMinutes(horarioNuevo.horaHasta);
 
     for (const materia of materiasSeleccionadas) {
       for (const horarioMateria of materia.horarios) {
         if (horarioMateria.dia !== horarioNuevo.dia) continue;
 
-        const horaDesdeHMat = parseTime(horarioMateria.horaDesde);
-        const horaHastaHMat = parseTime(horarioMateria.horaHasta);
+        const desdeMat = toMinutes(horarioMateria.horaDesde);
+        const hastaMat = toMinutes(horarioMateria.horaHasta);
 
-        if (
-          isBefore(horaDesdeHMat, horaHastaHNuevo) &&
-          isBefore(horaDesdeHNuevo, horaHastaHMat)
-        ) {
-          const minutos = differenceInMinutes(
-            min([horaHastaHMat, horaHastaHNuevo]),
-            max([horaDesdeHMat, horaDesdeHNuevo]),
-          );
+        if (desdeMat < hastaNuevo && desdeNuevo < hastaMat) {
+          const minutos =
+            Math.min(hastaMat, hastaNuevo) - Math.max(desdeMat, desdeNuevo);
           if (
             minutos > SUPERPOSICION_TOLERADA_MINUTOS &&
             (!peor || minutos > peor.minutos)
