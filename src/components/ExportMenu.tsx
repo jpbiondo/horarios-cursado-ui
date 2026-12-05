@@ -24,7 +24,6 @@ import {
   getFechasSemestre,
   icsFileName,
 } from "@/lib/ics";
-import { HourRange } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -43,8 +42,6 @@ interface ExportMenuProps {
   profileName: string;
   materias: MateriaByComisionDTO[];
   semestreId: number;
-  /** Horas que entran en la imagen y el PDF: siempre las de tus clases. */
-  exportRange: HourRange;
   onExportPng: () => void;
   onExportPdf: () => void;
   /**
@@ -118,7 +115,6 @@ export default function ExportMenu({
   profileName,
   materias,
   semestreId,
-  exportRange,
   onExportPng,
   onExportPdf,
   asSheet,
@@ -129,7 +125,6 @@ export default function ExportMenu({
   const open = openProp ?? openState;
   const [importTarget, setImportTarget] = useState<ImportTarget | null>(null);
   const [editandoFechas, setEditandoFechas] = useState(false);
-  const horas = `de ${exportRange.start} a ${exportRange.end} h`;
   const setOpen = (next: boolean) => {
     if (onOpenChange) onOpenChange(next);
     else setOpenState(next);
@@ -232,7 +227,7 @@ export default function ExportMenu({
         sheet={sheet}
         icon={ImageIcon}
         title="Imagen PNG"
-        description={`Tu semana ${horas}, para compartir`}
+        description={`Tu horario semanal para compartir`}
         onClick={() => {
           setOpen(false);
           onExportPng();
@@ -242,7 +237,7 @@ export default function ExportMenu({
         sheet={sheet}
         icon={Printer}
         title="PDF para imprimir"
-        description={`Hoja A4 ${horas}`}
+        description={`Hoja A4`}
         onClick={() => {
           setOpen(false);
           onExportPdf();

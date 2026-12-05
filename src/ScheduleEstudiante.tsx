@@ -471,7 +471,6 @@ function ScheduleEstudiante() {
       profileName={activeProfile?.name ?? "Perfil"}
       materias={materiasSeleccionadas}
       semestreId={activeSemestreId}
-      exportRange={exportRange}
       onExportPng={handleExportPng}
       onExportPdf={handleExportPdf}
     />
@@ -655,7 +654,6 @@ function ScheduleEstudiante() {
         profileName={activeProfile?.name ?? "Perfil"}
         materias={materiasSeleccionadas}
         semestreId={activeSemestreId}
-        exportRange={exportRange}
         onExportPng={handleExportPng}
         onExportPdf={handleExportPdf}
       />
