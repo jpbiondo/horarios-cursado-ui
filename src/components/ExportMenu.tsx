@@ -5,6 +5,7 @@ import {
   FileDown,
   Image as ImageIcon,
   Mail,
+  Printer,
   Share,
   Smartphone,
 } from "lucide-react";
@@ -23,11 +24,9 @@ import {
   getFechasSemestre,
   icsFileName,
 } from "@/lib/ics";
-import { RangoHorario } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { Switcher, SwitcherItem } from "./ui/switcher";
 import CalendarImportDialog, { ImportTarget } from "./CalendarImportDialog";
 import BottomSheet from "./mobile/BottomSheet";
 
@@ -43,7 +42,8 @@ interface ExportMenuProps {
   profileName: string;
   materias: MateriaByComisionDTO[];
   semestreId: number;
-  onExportPng: (strategy: "recortado" | "completo") => void;
+  onExportPng: () => void;
+  onExportPdf: () => void;
   /**
    * Mobile: el mismo contenido en una hoja inferior, sin botón propio. Se abre
    * con `open` desde afuera.
@@ -116,6 +116,7 @@ export default function ExportMenu({
   materias,
   semestreId,
   onExportPng,
+  onExportPdf,
   asSheet,
   open: openProp,
   onOpenChange,
@@ -123,7 +124,6 @@ export default function ExportMenu({
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const [importTarget, setImportTarget] = useState<ImportTarget | null>(null);
-  const [recorte, setRecorte] = useState<RangoHorario>("mis-horas");
   const [editandoFechas, setEditandoFechas] = useState(false);
   const setOpen = (next: boolean) => {
     if (onOpenChange) onOpenChange(next);
@@ -223,45 +223,26 @@ export default function ExportMenu({
         description="Para cualquier otra app de calendario"
         onClick={() => exportarA("ics")}
       />
-      <div
-        className={cn(
-          "flex items-center gap-2 pr-1",
-          sheet && "flex-col items-stretch gap-1 pr-0",
-        )}
-      >
-        <div className="min-w-0 flex-1">
-          <MenuRow
+      <MenuRow
         sheet={sheet}
-            icon={ImageIcon}
-            title="Imagen PNG"
-            description="Para compartir o de fondo de pantalla"
-            onClick={() => {
-              setOpen(false);
-              onExportPng(recorte === "completo" ? "completo" : "recortado");
-            }}
-          />
-        </div>
-        <Switcher
-          type="single"
-          value={recorte}
-          onValueChange={(v) => v && setRecorte(v as RangoHorario)}
-          aria-label="Recorte de la imagen"
-          className={sheet ? "mb-1 ml-[60px] h-10" : "h-8 shrink-0"}
-        >
-          <SwitcherItem
-            value="mis-horas"
-            className={sheet ? "px-3 text-[13px]" : "px-2 text-xs"}
-          >
-            Mis horas
-          </SwitcherItem>
-          <SwitcherItem
-            value="completo"
-            className={sheet ? "px-3 text-[13px]" : "px-2 text-xs"}
-          >
-            Día completo
-          </SwitcherItem>
-        </Switcher>
-      </div>
+        icon={ImageIcon}
+        title="Imagen PNG"
+        description={`Tu horario semanal para compartir`}
+        onClick={() => {
+          setOpen(false);
+          onExportPng();
+        }}
+      />
+      <MenuRow
+        sheet={sheet}
+        icon={Printer}
+        title="PDF para imprimir"
+        description={`Hoja A4`}
+        onClick={() => {
+          setOpen(false);
+          onExportPdf();
+        }}
+      />
     </div>
   );
 
