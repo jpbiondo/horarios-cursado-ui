@@ -295,8 +295,8 @@ const drawBlock = (doc: jsPDF, block: PdfBlock) => {
     return;
   }
 
-  const titleSize = 8;
-  const subtitleSize = 6.5;
+  const titleSize = 9;
+  const subtitleSize = 7.5;
   const titleLineH = titleSize * PT * LINE_HEIGHT;
   const subtitleLineH = subtitleSize * PT * LINE_HEIGHT;
   const innerH = h - 2 * BLOCK_PADDING;
@@ -368,7 +368,7 @@ export const renderSchedulePdf = async (layout: PdfLayout, title: string) => {
   const { grid, days, hourLines, blocks, legend } = layout;
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
+  doc.setFontSize(10);
   doc.setTextColor(HEADER_TEXT);
   for (const day of days) {
     doc.text(day.label, day.x + 1, grid.y - 2, { baseline: "bottom" });
@@ -381,7 +381,7 @@ export const renderSchedulePdf = async (layout: PdfLayout, title: string) => {
   }
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7);
+  doc.setFontSize(8);
   doc.setTextColor(MUTED_TEXT);
   for (const line of hourLines) {
     if (!line.label) continue;
