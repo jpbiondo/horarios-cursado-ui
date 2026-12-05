@@ -87,8 +87,7 @@ function ScheduleEstudiante() {
     restoreProfile,
     moveProfile,
   } = useProfiles();
-  const exportScheduleRefFull = useRef<HTMLDivElement | null>(null);
-  const exportScheduleRefCropped = useRef<HTMLDivElement | null>(null);
+  const exportScheduleRef = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
 
@@ -161,12 +160,8 @@ function ScheduleEstudiante() {
     () => getHourRange(materiasSeleccionadas, rango),
     [materiasSeleccionadas, rango],
   );
-  const exportRangeCropped = useMemo(
+  const exportRange = useMemo(
     () => getHourRange(materiasSeleccionadas, "mis-horas"),
-    [materiasSeleccionadas],
-  );
-  const exportRangeFull = useMemo(
-    () => getHourRange(materiasSeleccionadas, "completo"),
     [materiasSeleccionadas],
   );
 
@@ -183,15 +178,10 @@ function ScheduleEstudiante() {
     ? `${materiasSeleccionadas.length} ${materiasSeleccionadas.length === 1 ? "materia" : "materias"} · ${formatDuration(getWeeklyMinutes(materiasSeleccionadas))} de cursado`
     : "Todavía no agregaste materias";
 
-  const handleExportPng = async (strategy: "recortado" | "completo") => {
-    if (!hasSelectedMaterias) return;
-    const ref =
-      strategy === "completo"
-        ? exportScheduleRefFull
-        : exportScheduleRefCropped;
-    if (!ref.current) return;
+  const handleExportPng = async () => {
+    if (!hasSelectedMaterias || !exportScheduleRef.current) return;
     try {
-      const dataUrl = await toPng(ref.current, {
+      const dataUrl = await toPng(exportScheduleRef.current, {
         cacheBust: true,
         backgroundColor: resolvedTheme === "light" ? "#FFFFFF" : "#121212",
         pixelRatio: 2,
@@ -208,14 +198,14 @@ function ScheduleEstudiante() {
     }
   };
 
-  const handleExportPdf = async (rango: RangoHorario) => {
+  const handleExportPdf = async () => {
     if (!hasSelectedMaterias) return;
     try {
       await exportSchedulePdf(
         {
           events,
           materias: materiasSeleccionadas,
-          range: rango === "completo" ? exportRangeFull : exportRangeCropped,
+          range: exportRange,
           colorOf,
         },
         activeProfile?.name ?? "Perfil",
@@ -481,6 +471,7 @@ function ScheduleEstudiante() {
       profileName={activeProfile?.name ?? "Perfil"}
       materias={materiasSeleccionadas}
       semestreId={activeSemestreId}
+      exportRange={exportRange}
       onExportPng={handleExportPng}
       onExportPdf={handleExportPdf}
     />
@@ -664,6 +655,7 @@ function ScheduleEstudiante() {
         profileName={activeProfile?.name ?? "Perfil"}
         materias={materiasSeleccionadas}
         semestreId={activeSemestreId}
+        exportRange={exportRange}
         onExportPng={handleExportPng}
         onExportPdf={handleExportPdf}
       />
@@ -805,7 +797,7 @@ function ScheduleEstudiante() {
         onEdit={openEditPersonalizada}
       />
 
-      {/* Grillas fuera de pantalla para el export a PNG: tamaño fijo, sin
+      {/* Grilla fuera de pantalla para el export a PNG: tamaño fijo, sin
           "hoy" ni "ahora", con nombres cortos. */}
       {hasSelectedMaterias && (
         <div
@@ -815,18 +807,8 @@ function ScheduleEstudiante() {
         >
           <WeeklySchedule
             events={events}
-            range={exportRangeCropped}
-            containerRef={exportScheduleRefCropped}
-            hideCurrentTimeIndicator
-            hideTodayHighlight
-            preferShortNames
-            hourHeightRem={4}
-            className="bg-background p-4"
-          />
-          <WeeklySchedule
-            events={events}
-            range={exportRangeFull}
-            containerRef={exportScheduleRefFull}
+            range={exportRange}
+            containerRef={exportScheduleRef}
             hideCurrentTimeIndicator
             hideTodayHighlight
             preferShortNames
