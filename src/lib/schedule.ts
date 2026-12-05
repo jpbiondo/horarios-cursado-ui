@@ -1,15 +1,8 @@
 import { WEEKDAYS } from "../constants";
 import { MateriaByComisionDTO } from "../types/MateriaByComisionDTO";
-import { getAbreviacionDia } from "./utils";
+import { getAbreviacionDia, toMinutes } from "./utils";
 
-/** "08:15" o "08:15:00" → minutos desde las 00:00. */
-export const toMinutes = (time: string): number => {
-  const [h = "0", m = "0"] = time.split(":");
-  const hours = Number.parseInt(h, 10);
-  const minutes = Number.parseInt(m, 10);
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) return 0;
-  return hours * 60 + minutes;
-};
+export { toMinutes };
 
 /**
  * Una hora para mostrar: "08:15:00" → "08:15". Las personalizadas pueden
