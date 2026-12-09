@@ -3,6 +3,7 @@ import { ThemeProvider } from "next-themes";
 import "./index.css";
 import { TooltipProvider } from "./components/ui/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
+import { Analytics } from "@vercel/analytics/next";
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
@@ -19,6 +20,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Toaster mobileOffset={{ bottom: 88 }} />
         </TooltipProvider>
       </ThemeProvider>
+      <Analytics/>
     </StrictMode>
   );
 }
