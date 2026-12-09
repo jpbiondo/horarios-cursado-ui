@@ -20,7 +20,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Toaster mobileOffset={{ bottom: 88 }} />
         </TooltipProvider>
       </ThemeProvider>
-      <Analytics/>
+      <Analytics />
     </StrictMode>
   );
 }
